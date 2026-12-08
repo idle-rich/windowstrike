@@ -186,7 +186,7 @@ jobs:
     name: Sign macOS package
     needs: build
     if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 15
     steps:
       - name: Download macOS package
