@@ -22,7 +22,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Keep dispatch and push runs in separate groups so a quick push-triggered
+  # test run cannot cancel an in-progress manual build.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -82,10 +84,11 @@ jobs:
           # Unity's package cache plus Library can exceed the runner's default
           # free space on a cold build. Remove preinstalled toolchains the build
           # does not use and prune cached Docker images before pulling Unity.
-          sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /usr/local/lib/android
-          sudo rm -rf /opt/ghc
-          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/share/dotnet &
+          sudo rm -rf /usr/local/lib/android &
+          sudo rm -rf /opt/ghc &
+          sudo rm -rf /opt/hostedtoolcache/CodeQL &
+          wait
           sudo docker image prune --all --force
           df -h
 
@@ -136,7 +139,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Library
-          key: unity-2021.3.19f1-${{ matrix.cache }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          # Key on package/project inputs only. Code and asset changes are
+          # reimported incrementally by Unity; including Assets/** here forced
+          # a fresh 675 MB cache upload on every code change.
+          key: unity-2021.3.19f1-${{ matrix.cache }}-${{ hashFiles('Packages/packages-lock.json', 'Packages/manifest.json', 'ProjectSettings/**') }}
           restore-keys: |
             unity-2021.3.19f1-${{ matrix.cache }}-
 
