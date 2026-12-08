@@ -68,6 +68,18 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Free disk space
+        run: |
+          # Unity's package cache plus Library can exceed the runner's default
+          # free space on a cold build. Remove preinstalled toolchains the build
+          # does not use and prune cached Docker images before pulling Unity.
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+          df -h
+
       - name: Resolve build metadata
         id: metadata
         shell: bash
