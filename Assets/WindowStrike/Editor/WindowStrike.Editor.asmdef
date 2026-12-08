@@ -1,0 +1,11 @@
+{
+  "name": "WindowStrike.Editor",
+  "rootNamespace": "WindowStrike.EditorTools",
+  "references": [
+    "WindowStrike.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}

@@ -1,0 +1,21 @@
+{
+  "name": "WindowStrike.Tests.EditMode",
+  "rootNamespace": "WindowStrike.Tests",
+  "references": [
+    "WindowStrike.Core"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}
