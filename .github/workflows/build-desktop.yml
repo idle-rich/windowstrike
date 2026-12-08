@@ -89,12 +89,17 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
-          test -n "$UNITY_EMAIL" || { echo "Missing UNITY_EMAIL secret"; exit 1; }
-          test -n "$UNITY_PASSWORD" || { echo "Missing UNITY_PASSWORD secret"; exit 1; }
-          test -n "$UNITY_LICENSE" || test -n "$UNITY_SERIAL" || {
-            echo "Set UNITY_LICENSE (Personal) or UNITY_SERIAL (Pro)";
-            exit 1;
-          }
+          if [ -n "$UNITY_LICENSE" ]; then
+            echo "Using UNITY_LICENSE (license file)."
+          elif [ -n "$UNITY_SERIAL" ]; then
+            test -n "$UNITY_EMAIL" || { echo "Missing UNITY_EMAIL secret"; exit 1; }
+            test -n "$UNITY_PASSWORD" || { echo "Missing UNITY_PASSWORD secret"; exit 1; }
+            echo "Using UNITY_SERIAL."
+          else
+            test -n "$UNITY_EMAIL" || { echo "Missing UNITY_EMAIL secret"; exit 1; }
+            test -n "$UNITY_PASSWORD" || { echo "Missing UNITY_PASSWORD secret"; exit 1; }
+            echo "Using UNITY_EMAIL + UNITY_PASSWORD (Personal license)."
+          fi
 
       - name: Restore Unity Library cache
         uses: actions/cache@v4

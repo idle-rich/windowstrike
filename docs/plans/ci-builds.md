@@ -24,11 +24,12 @@ Addressables 的本地路径使用 `EditorUserBuildSettings.activeBuildTarget`�
 在私有仓库 `Settings > Secrets and variables > Actions` 中配置：
 
 - `UNITY_EMAIL`：Unity 账号邮箱；
-- `UNITY_PASSWORD`：Unity 账号密码；
-- Unity Personal 配置 `UNITY_LICENSE`（`.ulf` 文件完整内容）；
-- Unity Pro 配置 `UNITY_SERIAL`，不需要同时配置 Personal License。
+- `UNITY_PASSWORD`：Unity ID 密码（Google/Apple 登录的账号需要先在 Unity ID 设置独立密码）；
+- Unity Personal：只需 `UNITY_EMAIL` + `UNITY_PASSWORD`，GameCI 会在云端 runner 上在线领取 Personal 席位；
+- Unity Pro/Plus：再加 `UNITY_SERIAL`；
+- `UNITY_LICENSE`（`.ulf`）：只适合 self-hosted 固定机器或 Enterprise；GitHub 托管 runner 会因机器指纹不匹配而失败。
 
-Unity Personal/Pro 的激活方式按 GameCI 官方 Activation 文档执行。账号密钥只保存在 GitHub Actions Secrets 中，不能提交进仓库。
+如果账号开启 2FA，命令行激活可能无法完成二次验证；此时需要临时关闭 2FA，或改用 Pro serial。Unity Personal/Pro 的激活方式按 GameCI 官方 Activation 文档执行。账号密钥只保存在 GitHub Actions Secrets 中，不能提交进仓库。
 
 ## 触发和下载
 
