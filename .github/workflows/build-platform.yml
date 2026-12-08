@@ -1,0 +1,152 @@
+name: Build desktop platform
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        required: true
+        type: string
+      slug:
+        required: true
+        type: string
+      target:
+        required: true
+        type: string
+      method:
+        required: true
+        type: string
+      cache:
+        required: true
+        type: string
+      extension:
+        required: true
+        type: string
+      build_type:
+        required: true
+        type: string
+    secrets:
+      UNITY_LICENSE:
+        required: false
+      UNITY_SERIAL:
+        required: false
+      UNITY_EMAIL:
+        required: false
+      UNITY_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ inputs.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Free disk space
+        run: |
+          # Unity's package cache plus Library can exceed the runner's default
+          # free space on a cold build. Remove preinstalled toolchains the build
+          # does not use and prune cached Docker images before pulling Unity.
+          sudo rm -rf /usr/share/dotnet &
+          sudo rm -rf /usr/local/lib/android &
+          sudo rm -rf /opt/ghc &
+          sudo rm -rf /opt/hostedtoolcache/CodeQL &
+          wait
+          sudo docker image prune --all --force
+          df -h
+
+      - name: Resolve build metadata
+        id: metadata
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="1.0.${GITHUB_RUN_NUMBER}"
+          fi
+
+          build_options="-windowstrikeRelease"
+          package_suffix=""
+          if [[ "${{ inputs.build_type }}" == "development" ]]; then
+            build_options=""
+            package_suffix="-dev"
+          fi
+
+          package_basename="WindowStrike-$version-${{ inputs.slug }}${package_suffix}"
+          echo "WINDOWSTRIKE_VERSION=$version" >> "$GITHUB_ENV"
+          echo "PACKAGE_BASENAME=$package_basename" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "package=$package_basename" >> "$GITHUB_OUTPUT"
+          echo "buildOptions=$build_options" >> "$GITHUB_OUTPUT"
+
+      - name: Validate Unity credentials
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ]; then
+            echo "Using UNITY_LICENSE (license file)."
+          elif [ -n "$UNITY_SERIAL" ]; then
+            test -n "$UNITY_EMAIL" || { echo "Missing UNITY_EMAIL secret"; exit 1; }
+            test -n "$UNITY_PASSWORD" || { echo "Missing UNITY_PASSWORD secret"; exit 1; }
+            echo "Using UNITY_SERIAL."
+          else
+            test -n "$UNITY_EMAIL" || { echo "Missing UNITY_EMAIL secret"; exit 1; }
+            test -n "$UNITY_PASSWORD" || { echo "Missing UNITY_PASSWORD secret"; exit 1; }
+            echo "Using UNITY_EMAIL + UNITY_PASSWORD (Personal license)."
+          fi
+
+      - name: Restore Unity Library cache
+        uses: actions/cache@v4
+        with:
+          path: Library
+          # Key on package/project inputs only. Code and asset changes are
+          # reimported incrementally by Unity; including Assets/** here forced
+          # a fresh 675 MB cache upload on every code change.
+          key: unity-2021.3.19f1-${{ inputs.cache }}-${{ hashFiles('Packages/packages-lock.json', 'Packages/manifest.json', 'ProjectSettings/**') }}
+          restore-keys: |
+            unity-2021.3.19f1-${{ inputs.cache }}-
+
+      - name: Build ${{ inputs.name }} player
+        uses: game-ci/unity-builder@v4.8.2
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 2021.3.19f1
+          targetPlatform: ${{ inputs.target }}
+          buildMethod: ${{ inputs.method }}
+          customParameters: >-
+            -buildTarget ${{ inputs.target }}
+            -windowstrikeVersion ${{ steps.metadata.outputs.version }}
+            ${{ steps.metadata.outputs.buildOptions }}
+          versioning: None
+          # The custom method regenerates the prototype scene and writes
+          # platform-specific PlayerSettings before building.
+          allowDirtyBuild: true
+
+      - name: Package macOS app
+        if: inputs.target == 'StandaloneOSX'
+        run: tar -czf "${PACKAGE_BASENAME}.tar.gz" -C Builds/macOS WindowStrike.app
+
+      - name: Package Windows app
+        if: inputs.target == 'StandaloneWindows64'
+        run: cd Builds && zip -r "../${PACKAGE_BASENAME}.zip" Windows
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: windowstrike-${{ inputs.slug }}
+          path: ${{ steps.metadata.outputs.package }}.${{ inputs.extension }}
+          if-no-files-found: error
+          retention-days: 30

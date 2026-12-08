@@ -36,7 +36,8 @@ Addressables 的本地路径使用 `EditorUserBuildSettings.activeBuildTarget`�
 - 手动：GitHub 仓库 `Actions > Build and release desktop packages > Run workflow`；
   - `build_type=release`：默认，生成非 Development 构建；
   - `build_type=development`：生成带 Development 标记的测试包，文件名带 `-dev`，不会创建 Release；
-  - macOS 包会额外在 `macos-14` runner 上做 ad-hoc 临时签名，产物名为 `windowstrike-macOS-signed`；
+  - `sign_macos=true`：手动构建时对 macOS 包做 ad-hoc 临时签名，产物名为 `windowstrike-macOS-signed`；默认 `false`，直接产出未签名包；
+  - macOS 和 Windows 是独立构建 job，签名只依赖 macOS 构建；tag 发布时自动签名；
 - 自动：推送 `v*` 标签，例如 `v1.0.0`；
 - pull request 和普通 main push 只运行 Core tests，不打包；
 - 手动运行只生成 Actions Artifacts，保留 30 天；
