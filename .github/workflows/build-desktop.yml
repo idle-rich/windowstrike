@@ -2,6 +2,15 @@ name: Build and release desktop packages
 
 on:
   workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Build type"
+        required: true
+        default: release
+        type: choice
+        options:
+          - release
+          - development
   push:
     branches:
       - main
@@ -89,10 +98,20 @@ jobs:
           else
             version="1.0.${GITHUB_RUN_NUMBER}"
           fi
+
+          build_options="-windowstrikeRelease"
+          package_suffix=""
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${{ inputs.build_type }}" == "development" ]]; then
+            build_options=""
+            package_suffix="-dev"
+          fi
+
+          package_basename="WindowStrike-$version-${{ matrix.slug }}${package_suffix}"
           echo "WINDOWSTRIKE_VERSION=$version" >> "$GITHUB_ENV"
-          echo "PACKAGE_BASENAME=WindowStrike-$version-${{ matrix.slug }}" >> "$GITHUB_ENV"
+          echo "PACKAGE_BASENAME=$package_basename" >> "$GITHUB_ENV"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "package=WindowStrike-$version-${{ matrix.slug }}" >> "$GITHUB_OUTPUT"
+          echo "package=$package_basename" >> "$GITHUB_OUTPUT"
+          echo "buildOptions=$build_options" >> "$GITHUB_OUTPUT"
 
       - name: Validate Unity credentials
         env:
@@ -135,7 +154,7 @@ jobs:
           customParameters: >-
             -buildTarget ${{ matrix.target }}
             -windowstrikeVersion ${{ steps.metadata.outputs.version }}
-            -windowstrikeRelease
+            ${{ steps.metadata.outputs.buildOptions }}
           versioning: None
           # The custom method regenerates the prototype scene and writes
           # platform-specific PlayerSettings before building.
