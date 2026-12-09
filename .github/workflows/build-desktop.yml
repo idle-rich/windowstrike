@@ -1,8 +1,8 @@
 name: Build and release desktop packages
 
-# Hosted Actions are disabled while the organization's Actions budget is $0.
-# Use scripts/build-local.sh for local release builds. This workflow remains
-# manually dispatchable for future budget or self-hosted setups.
+# This workflow targets the local self-hosted macOS runner
+# (`windowstrike-macos`) and uses the locally installed, licensed Unity editor
+# with providerStrategy=local-system. Hosted Actions remain disabled by budget.
 
 on:
   workflow_dispatch:
@@ -23,6 +23,9 @@ on:
         options:
           - "false"
           - "true"
+  push:
+    tags:
+      - "v*"
 
 permissions:
   contents: read
@@ -36,7 +39,7 @@ concurrency:
 jobs:
   test:
     name: Core tests
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, windowstrike-macos]
     timeout-minutes: 10
     steps:
       - name: Check out repository
@@ -67,6 +70,9 @@ jobs:
       cache: macos
       extension: tar.gz
       build_type: ${{ github.event_name == 'workflow_dispatch' && inputs.build_type || 'release' }}
+      runner: windowstrike-macos
+      provider_strategy: local-system
+      skip_activation: "true"
     secrets:
       UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
       UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
@@ -86,6 +92,9 @@ jobs:
       cache: windows-x64
       extension: zip
       build_type: ${{ github.event_name == 'workflow_dispatch' && inputs.build_type || 'release' }}
+      runner: windowstrike-macos
+      provider_strategy: local-system
+      skip_activation: "true"
     secrets:
       UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
       UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
@@ -96,8 +105,7 @@ jobs:
     name: Sign macOS package
     needs: build-macos
     if: (github.event_name == 'workflow_dispatch' && inputs.sign_macos == 'true') || github.ref_type == 'tag'
-    # arm64 macOS runners are capacity-constrained; signing only needs codesign.
-    runs-on: macos-15-intel
+    runs-on: [self-hosted, windowstrike-macos]
     timeout-minutes: 30
     steps:
       - name: Download macOS package
@@ -142,7 +150,7 @@ jobs:
     # macOS artifact is used as a fallback.
     if: always() && github.ref_type == 'tag'
     needs: [build-macos, build-windows, sign-macos]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, windowstrike-macos]
     permissions:
       contents: write
     steps:
@@ -175,14 +183,15 @@ jobs:
             macos_note="The macOS package is unsigned. On first launch, right-click Open, or use System Settings > Privacy & Security > Open Anyway."
           fi
           cat > RELEASE_NOTES.md <<EOF
-          WindowStrike $version internal learning build.
+          WindowStrike $version.
 
           Packages:
           - macOS: extract the tar.gz and open WindowStrike.app.
           - Windows x64: extract the zip and run Windows/WindowStrike.exe.
 
-          This private release contains third-party reference code and Contra-inspired
-          assets for internal study only. It is not cleared for public or commercial use.
+          Source code: GPL-3.0. Contra assets: used under a license from KONAMI
+          DIGITAL ENTERTAINMENT CO., LTD. to 王杨不劳 (2025-01-01 through
+          2029-12-31, including open-source distribution); see LICENSE-ASSETS.md.
           $macos_note
           EOF
 

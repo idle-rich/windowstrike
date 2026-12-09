@@ -22,8 +22,10 @@ and this project intends to use [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Removed Odin Inspector and ParrelSync from the public tree.
+- GitHub Actions now targets the local self-hosted `windowstrike-macos` runner
+  with `providerStrategy=local-system` and `skipActivation=true`.
 - Hosted tag/push builds are disabled while the Actions budget is $0; use the
-  local build script.
+  local build script or the self-hosted workflow.
 - macOS signing is optional for manual development builds.
 - macOS and Windows builds run as independent CI jobs.
 

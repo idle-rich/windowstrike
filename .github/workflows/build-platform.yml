@@ -24,6 +24,15 @@ on:
       build_type:
         required: true
         type: string
+      runner:
+        required: true
+        type: string
+      provider_strategy:
+        required: true
+        type: string
+      skip_activation:
+        required: true
+        type: string
     secrets:
       UNITY_LICENSE:
         required: false
@@ -40,7 +49,7 @@ permissions:
 jobs:
   build:
     name: Build ${{ inputs.name }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 90
     steps:
       - name: Check out repository
@@ -49,6 +58,7 @@ jobs:
           fetch-depth: 0
 
       - name: Free disk space
+        if: runner.os == 'Linux'
         run: |
           # Unity's package cache plus Library can exceed the runner's default
           # free space on a cold build. Remove preinstalled toolchains the build
@@ -86,6 +96,7 @@ jobs:
           echo "buildOptions=$build_options" >> "$GITHUB_OUTPUT"
 
       - name: Validate Unity credentials
+        if: inputs.skip_activation != 'true'
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
@@ -126,6 +137,8 @@ jobs:
           unityVersion: 2021.3.19f1
           targetPlatform: ${{ inputs.target }}
           buildMethod: ${{ inputs.method }}
+          providerStrategy: ${{ inputs.provider_strategy }}
+          skipActivation: ${{ inputs.skip_activation }}
           customParameters: >-
             -buildTarget ${{ inputs.target }}
             -windowstrikeVersion ${{ steps.metadata.outputs.version }}

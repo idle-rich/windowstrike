@@ -1,17 +1,22 @@
 # macOS / Windows 构建与发布
 
-> **当前发布方式：本地构建。** GitHub Actions 受组织预算限制；请优先使用
-> `scripts/build-local.sh`。下方托管 CI 流程保留给未来恢复预算或 self-hosted
-> runner。
+> **当前发布方式：本机 self-hosted runner + 本地脚本。** GitHub Actions 的 job 在
+> 本机 `windowstrike-macos` runner 上执行，使用已安装且已激活的 Unity
+> (`providerStrategy=local-system`, `skipActivation=true`)；也可以直接用
+> `scripts/build-local.sh`。托管 runner 受组织预算限制，未启用。
 
 ## 结论
 
-本地脚本（或预算恢复后的 CI）构建两个版本化试玩包：
+当前流程构建两个版本化试玩包：
 
 - `WindowStrike-<version>-macOS.tar.gz`；
 - `WindowStrike-<version>-Windows-x64.zip`。
 
-工作流使用两个相互隔离的 Unity 构建任务。二者都运行在 GitHub 的 Ubuntu Runner 上，但 GameCI 会为 `StandaloneOSX` 和 `StandaloneWindows64` 分别准备带对应 Build Support 的 Unity 环境。这样不依赖开发者的 Mac 持续在线。打 `v*` 标签时，额外使用一个短时 macOS Runner 为 Mac 包写入稳定的本地开发签名、生成 SHA-256 校验和并创建私有 GitHub Release。该签名不是 Apple Developer ID 公证；macOS 的真机运行、透明窗口和权限行为仍必须在 Mac 上验收，Windows 原生窗口、DPI、输入焦点仍必须在 Windows 11 真机验收。
+`build-macos` 和 `build-windows` 都在本机 `windowstrike-macos` runner 上执行；
+Windows 包由 Mac 交叉构建。打 `v*` 标签时，workflow 在本机完成构建、macOS
+ad-hoc 签名、打包、SHA-256 校验和 GitHub Release。该签名不是 Apple Developer ID
+公证；macOS 的真机运行、透明窗口和权限行为仍必须在 Mac 上验收，Windows 原生
+窗口、DPI、输入焦点仍必须在 Windows 11 真机验收。
 
 ## 为什么不能只改 `BuildPlayerOptions.target`
 

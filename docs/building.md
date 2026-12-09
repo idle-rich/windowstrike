@@ -31,8 +31,9 @@ Unity EditMode tests:
 
 ## Local build and release (recommended)
 
-GitHub-hosted Actions are disabled while the organization's Actions budget is
-$0. Build and package both platforms locally:
+Release builds run on the local self-hosted runner (`windowstrike-macos`) or via
+`scripts/build-local.sh`. Hosted Actions remain disabled by the organization's
+Actions budget. Build and package both platforms locally:
 
 ```bash
 ./scripts/build-local.sh --version 1.0.0
@@ -45,6 +46,10 @@ $0. Build and package both platforms locally:
 - Core tests run automatically when `dotnet` is available; set `DOTNET` if it is
   not on `PATH`.
 - Windows Build Support must be installed for the Windows player.
+
+The GitHub Actions workflow targets the same self-hosted runner with
+`providerStrategy=local-system` and `skipActivation=true`; tag pushes run locally
+when the runner is online.
 
 ## Manual batch commands
 
