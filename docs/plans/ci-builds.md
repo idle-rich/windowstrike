@@ -1,0 +1,91 @@
+# macOS / Windows 自动构建
+
+## 结论
+
+仓库通过 `.github/workflows/build-desktop.yml` 自动构建两个版本化试玩包：
+
+- `WindowStrike-<version>-macOS.tar.gz`；
+- `WindowStrike-<version>-Windows-x64.zip`。
+
+工作流使用两个相互隔离的 Unity 构建任务。二者都运行在 GitHub 的 Ubuntu Runner 上，但 GameCI 会为 `StandaloneOSX` 和 `StandaloneWindows64` 分别准备带对应 Build Support 的 Unity 环境。这样不依赖开发者的 Mac 持续在线。打 `v*` 标签时，额外使用一个短时 macOS Runner 为 Mac 包写入稳定的本地开发签名、生成 SHA-256 校验和并创建私有 GitHub Release。该签名不是 Apple Developer ID 公证；macOS 的真机运行、透明窗口和权限行为仍必须在 Mac 上验收，Windows 原生窗口、DPI、输入焦点仍必须在 Windows 11 真机验收。
+
+## 为什么不能只改 `BuildPlayerOptions.target`
+
+Addressables 的本地路径使用 `EditorUserBuildSettings.activeBuildTarget`。仅向 `BuildPipeline.BuildPlayer` 传目标平台，不会可靠地切换 Addressables 的 Shader 编译平台。此前 macOS 包中出现 `StandaloneWindows64` Shader Bundle、Windows 包中出现 `StandaloneOSX` Bundle，正是由此产生，运行时表现为子弹和爆炸变成紫色方块。
+
+现在有三层保护：
+
+1. CI 和本地批处理必须传 `-buildTarget`；
+2. 构建方法会确认活动平台与目标平台一致，否则立即失败；
+3. 构建结束后检查包内 Addressables 目录和内置 Shader Bundle，发现串包就拒绝产出。
+
+## 首次启用
+
+在仓库 `Settings > Secrets and variables > Actions` 中配置：
+
+- `UNITY_EMAIL`：Unity 账号邮箱；
+- `UNITY_PASSWORD`：Unity ID 密码（Google/Apple 登录的账号需要先在 Unity ID 设置独立密码）；
+- Unity Personal：只需 `UNITY_EMAIL` + `UNITY_PASSWORD`，GameCI 会在云端 runner 上在线领取 Personal 席位；
+- Unity Pro/Plus：再加 `UNITY_SERIAL`；
+- `UNITY_LICENSE`（`.ulf`）：只适合 self-hosted 固定机器或 Enterprise；GitHub 托管 runner 会因机器指纹不匹配而失败。
+
+如果账号开启 2FA，命令行激活可能无法完成二次验证；此时需要临时关闭 2FA，或改用 Pro serial。Unity Personal/Pro 的激活方式按 GameCI 官方 Activation 文档执行。账号密钥只保存在 GitHub Actions Secrets 中，不能提交进仓库。
+
+## 触发和下载
+
+- 手动：GitHub 仓库 `Actions > Build and release desktop packages > Run workflow`；
+  - `build_type=release`：默认，生成非 Development 构建；
+  - `build_type=development`：生成带 Development 标记的测试包，文件名带 `-dev`，不会创建 Release；
+  - `sign_macos=true`：手动构建时对 macOS 包做 ad-hoc 临时签名，产物名为 `windowstrike-macOS-signed`；默认 `false`，直接产出未签名包；
+  - macOS 和 Windows 是独立构建 job，签名只依赖 macOS 构建；tag 发布时自动签名；
+- 自动：推送 `v*` 标签，例如 `v1.0.0`；
+- pull request 和普通 main push 只运行 Core tests，不打包；
+- 手动运行只生成 Actions Artifacts，保留 30 天；
+- 标签运行还会创建同名的 GitHub Release，附带两个平台包和 `SHA256SUMS.txt`。
+
+普通分支 push 不自动打包，避免反复消耗 Actions 额度。CI 传入 `-windowstrikeRelease` 生成非 Development 的发行构建；不带该参数的本地菜单构建仍保留 Development 标记，方便诊断。
+
+## Core 测试闸门
+
+工作流包含一个不依赖 Unity 许可证的 `Core tests` job：
+
+- 项目：`Tests/WindowStrike.Core.Tests/WindowStrike.Core.Tests.csproj`；
+- 直接编译 `WindowStrike.Core` 与 EditMode 测试源码，使用 NUnit 和 `dotnet test`；
+- 在 pull request、main push、tag 和手动 dispatch 时运行；
+- `build` job 依赖该 job，测试失败时不会产出安装包。
+
+本地运行：
+
+```bash
+dotnet test Tests/WindowStrike.Core.Tests/WindowStrike.Core.Tests.csproj
+```
+
+Unity Test Runner 仍是 Editor 内的权威 EditMode 运行方式；这个 job 只覆盖不依赖引擎的 Core 规则。
+
+## 本地批处理
+
+macOS：
+
+```bash
+/Applications/Unity/Hub/Editor/2021.3.19f1/Unity.app/Contents/MacOS/Unity \
+  -batchmode -nographics -quit \
+  -projectPath /path/to/windowstrike \
+  -buildTarget StandaloneOSX \
+  -windowstrikeVersion 1.0.0 \
+  -windowstrikeRelease \
+  -executeMethod WindowStrike.EditorTools.WindowStrikeBuild.BuildMacPrototype
+```
+
+Windows x64：
+
+```bash
+/Applications/Unity/Hub/Editor/2021.3.19f1/Unity.app/Contents/MacOS/Unity \
+  -batchmode -nographics -quit \
+  -projectPath /path/to/windowstrike \
+  -buildTarget StandaloneWindows64 \
+  -windowstrikeVersion 1.0.0 \
+  -windowstrikeRelease \
+  -executeMethod WindowStrike.EditorTools.WindowStrikeBuild.BuildWindowsPrototype
+```
+
+本机 Unity 必须安装对应 Build Support。macOS 开发机可以交叉生成 Windows Player，但不能替代 Windows 11 真机验收。

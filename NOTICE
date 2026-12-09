@@ -1,0 +1,14 @@
+WindowStrike
+Copyright (C) 2026 The WindowStrike Authors
+
+The source code in this repository is licensed under the GNU General Public
+License, version 3 (GPL-3.0). See LICENSE.
+
+Contra-related assets (names, marks, characters, art, audio, UI, levels,
+music and sound effects) are used under a license granted by KONAMI DIGITAL
+ENTERTAINMENT CO., LTD. to 王杨不劳, term 2025-01-01 through 2029-12-31. They are
+NOT licensed under GPL-3.0; see LICENSE-ASSETS.md. Reusing them outside this
+project requires your own permission from KONAMI.
+
+Other third-party components (Mirror, DOTween, Unity packages and their
+dependencies) are governed by their own licenses; see THIRD_PARTY_NOTICES.md.

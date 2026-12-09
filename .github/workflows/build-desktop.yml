@@ -1,0 +1,210 @@
+name: Build and release desktop packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Build type"
+        required: true
+        default: release
+        type: choice
+        options:
+          - release
+          - development
+      sign_macos:
+        description: "Sign the macOS package (requires a macOS runner)"
+        required: true
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Keep dispatch and push runs in separate groups so a quick push-triggered
+  # test run cannot cancel an in-progress manual build.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Core tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Run Core tests
+        run: >-
+          dotnet test
+          Tests/WindowStrike.Core.Tests/WindowStrike.Core.Tests.csproj
+          --configuration Release
+          --nologo
+
+  build-macos:
+    name: Build macOS
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    uses: ./.github/workflows/build-platform.yml
+    with:
+      name: macOS
+      slug: macOS
+      target: StandaloneOSX
+      method: WindowStrike.EditorTools.WindowStrikeBuild.BuildMacPrototype
+      cache: macos
+      extension: tar.gz
+      build_type: ${{ github.event_name == 'workflow_dispatch' && inputs.build_type || 'release' }}
+    secrets:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+
+  build-windows:
+    name: Build Windows x64
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    uses: ./.github/workflows/build-platform.yml
+    with:
+      name: Windows x64
+      slug: Windows-x64
+      target: StandaloneWindows64
+      method: WindowStrike.EditorTools.WindowStrikeBuild.BuildWindowsPrototype
+      cache: windows-x64
+      extension: zip
+      build_type: ${{ github.event_name == 'workflow_dispatch' && inputs.build_type || 'release' }}
+    secrets:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+
+  sign-macos:
+    name: Sign macOS package
+    needs: build-macos
+    if: (github.event_name == 'workflow_dispatch' && inputs.sign_macos == 'true') || github.ref_type == 'tag'
+    # arm64 macOS runners are capacity-constrained; signing only needs codesign.
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - name: Download macOS package
+        uses: actions/download-artifact@v4
+        with:
+          name: windowstrike-macOS
+          path: unsigned
+
+      - name: Apply stable local signature
+        shell: bash
+        run: |
+          archive="$(find unsigned -maxdepth 1 -name 'WindowStrike-*-macOS*.tar.gz' -print -quit)"
+          test -n "$archive"
+          mkdir -p signed
+          tar -xzf "$archive" -C signed
+          app="signed/WindowStrike.app"
+          find "$app" -depth \( \
+            -name '*.dylib' -o \
+            -name '*.bundle' -o \
+            -name '*.framework' -o \
+            -name '*.app' -o \
+            -name '*.xpc' \
+          \) ! -path "$app" -exec codesign --force --sign - {} \;
+          codesign --force --sign - \
+            --requirements '=designated => identifier "dev.windowstrike.prototype"' \
+            "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          rm "$archive"
+          tar -czf "signed/$(basename "$archive")" -C signed WindowStrike.app
+
+      - name: Upload signed macOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: windowstrike-macOS-signed
+          path: signed/WindowStrike-*-macOS*.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    # Publish even if the optional signing runner is unavailable; the unsigned
+    # macOS artifact is used as a fallback.
+    if: always() && github.ref_type == 'tag'
+    needs: [build-macos, build-windows, sign-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed macOS package
+        id: signed_macos
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: windowstrike-macOS-signed
+
+      - name: Download unsigned macOS package (fallback)
+        if: steps.signed_macos.outcome != 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: windowstrike-macOS
+
+      - name: Download Windows package
+        uses: actions/download-artifact@v4
+        with:
+          name: windowstrike-Windows-x64
+
+      - name: Create checksums and release notes
+        shell: bash
+        run: |
+          shasum -a 256 WindowStrike-* > SHA256SUMS.txt
+          version="${GITHUB_REF_NAME#v}"
+          if [ "${{ steps.signed_macos.outcome }}" = "success" ]; then
+            macos_note="The macOS package has a stable ad-hoc development signature, not Apple notarization; use the macOS Open context-menu action on first launch if needed."
+          else
+            macos_note="The macOS package is unsigned. On first launch, right-click Open, or use System Settings > Privacy & Security > Open Anyway."
+          fi
+          cat > RELEASE_NOTES.md <<EOF
+          WindowStrike $version internal learning build.
+
+          Packages:
+          - macOS: extract the tar.gz and open WindowStrike.app.
+          - Windows x64: extract the zip and run Windows/WindowStrike.exe.
+
+          This private release contains third-party reference code and Contra-inspired
+          assets for internal study only. It is not cleared for public or commercial use.
+          $macos_note
+          EOF
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The release job has no checkout, so gh cannot infer the repository.
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" \
+              WindowStrike-* SHA256SUMS.txt --clobber
+            gh release edit "$GITHUB_REF_NAME" \
+              --title "WindowStrike ${GITHUB_REF_NAME#v}" \
+              --notes-file RELEASE_NOTES.md
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              WindowStrike-* SHA256SUMS.txt \
+              --verify-tag \
+              --title "WindowStrike ${GITHUB_REF_NAME#v}" \
+              --notes-file RELEASE_NOTES.md
+          fi

@@ -1,0 +1,90 @@
+# Building WindowStrike
+
+## Requirements
+
+- Unity `2021.3.19f1` (see [ProjectVersion.txt](../ProjectSettings/ProjectVersion.txt)).
+- Unity Hub.
+- .NET 8 SDK for the Core tests.
+- Unity **Windows Build Support** if you want the Windows player.
+- A valid Unity license for player builds. GitHub Actions secrets are not
+  available to forks, so forks must build locally or configure their own secrets.
+
+## Open the project
+
+1. Install Unity `2021.3.19f1` and the Windows Build Support module.
+2. Add this folder as a project in Unity Hub.
+3. Open the project and let Unity import packages.
+
+## Tests
+
+Core tests do not require a Unity license:
+
+```bash
+dotnet test Tests/WindowStrike.Core.Tests/WindowStrike.Core.Tests.csproj \
+  --configuration Release
+```
+
+Unity EditMode tests:
+
+1. Open **Window → General → Test Runner**.
+2. Select **EditMode** and run all tests.
+
+## Local player builds
+
+Use the editor build methods:
+
+- `WindowStrike.EditorTools.WindowStrikeBuild.BuildMacPrototype`
+- `WindowStrike.EditorTools.WindowStrikeBuild.BuildWindowsPrototype`
+
+Editor menu entries exist under the `WindowStrike/` menu; their labels are being
+renamed as part of the clean-room pass.
+
+Batch examples:
+
+```bash
+/Applications/Unity/Hub/Editor/2021.3.19f1/Unity.app/Contents/MacOS/Unity \
+  -batchmode -nographics -quit \
+  -projectPath /path/to/windowstrike \
+  -buildTarget StandaloneOSX \
+  -windowstrikeVersion 1.0.0 \
+  -windowstrikeRelease \
+  -executeMethod WindowStrike.EditorTools.WindowStrikeBuild.BuildMacPrototype
+```
+
+```bash
+/Applications/Unity/Hub/Editor/2021.3.19f1/Unity.app/Contents/MacOS/Unity \
+  -batchmode -nographics -quit \
+  -projectPath /path/to/windowstrike \
+  -buildTarget StandaloneWindows64 \
+  -windowstrikeVersion 1.0.0 \
+  -windowstrikeRelease \
+  -executeMethod WindowStrike.EditorTools.WindowStrikeBuild.BuildWindowsPrototype
+```
+
+- Omit `-windowstrikeRelease` to produce a Development build.
+- Outputs:
+  - `Builds/macOS/WindowStrike.app`
+  - `Builds/Windows/WindowStrike.exe`
+
+## CI
+
+The desktop workflow is
+[.github/workflows/build-desktop.yml](../.github/workflows/build-desktop.yml),
+with the shared Unity build steps in
+[build-platform.yml](../.github/workflows/build-platform.yml).
+
+- Pull requests run **Core tests** only.
+- Builds run on `workflow_dispatch` or a `v*` tag.
+- `build_type=development` produces packages with a `-dev` suffix.
+- `sign_macos=true` enables ad-hoc macOS signing for manual builds.
+- A `v*` tag creates a private GitHub Release and signs macOS automatically.
+
+## Troubleshooting
+
+- **Unity license errors**: activate a license locally or configure the
+  `UNITY_*` repository secrets.
+- **Disk full during import**: the CI workflow frees runner disk space before
+  building; locally, clear `Library/` and Unity's package cache.
+- **macOS cannot open the app**: the package is ad-hoc signed, not notarized.
+  Use right-click → Open, or System Settings → Privacy & Security → Open Anyway.
+- **Windows build missing**: install the Unity Windows Build Support module.
