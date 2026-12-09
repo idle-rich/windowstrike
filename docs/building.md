@@ -47,9 +47,8 @@ Actions budget. Build and package both platforms locally:
   not on `PATH`.
 - Windows Build Support must be installed for the Windows player.
 
-The GitHub Actions workflow targets the same self-hosted runner with
-`providerStrategy=local-system` and `skipActivation=true`; tag pushes run locally
-when the runner is online.
+The GitHub Actions workflow targets the same self-hosted runner and invokes the
+Unity CLI directly; tag pushes run locally when the runner is online.
 
 ## Manual batch commands
 

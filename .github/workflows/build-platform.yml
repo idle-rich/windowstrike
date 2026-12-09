@@ -27,21 +27,8 @@ on:
       runner:
         required: true
         type: string
-      provider_strategy:
-        required: true
-        type: string
-      skip_activation:
-        required: true
-        type: string
-    secrets:
-      UNITY_LICENSE:
-        required: false
-      UNITY_SERIAL:
-        required: false
-      UNITY_EMAIL:
-        required: false
-      UNITY_PASSWORD:
-        required: false
+    # The build runs the locally licensed Unity editor directly; no Unity secrets
+    # are required on the self-hosted runner.
 
 permissions:
   contents: read
@@ -95,25 +82,8 @@ jobs:
           echo "package=$package_basename" >> "$GITHUB_OUTPUT"
           echo "buildOptions=$build_options" >> "$GITHUB_OUTPUT"
 
-      - name: Validate Unity credentials
-        if: inputs.skip_activation != 'true'
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        run: |
-          if [ -n "$UNITY_LICENSE" ]; then
-            echo "Using UNITY_LICENSE (license file)."
-          elif [ -n "$UNITY_SERIAL" ]; then
-            test -n "$UNITY_EMAIL" || { echo "Missing UNITY_EMAIL secret"; exit 1; }
-            test -n "$UNITY_PASSWORD" || { echo "Missing UNITY_PASSWORD secret"; exit 1; }
-            echo "Using UNITY_SERIAL."
-          else
-            test -n "$UNITY_EMAIL" || { echo "Missing UNITY_EMAIL secret"; exit 1; }
-            test -n "$UNITY_PASSWORD" || { echo "Missing UNITY_PASSWORD secret"; exit 1; }
-            echo "Using UNITY_EMAIL + UNITY_PASSWORD (Personal license)."
-          fi
+      # The self-hosted macOS runner uses the locally installed, licensed Unity
+      # editor, so no credential validation is needed.
 
       - name: Restore Unity Library cache
         uses: actions/cache@v4
@@ -127,26 +97,24 @@ jobs:
             unity-2021.3.19f1-${{ inputs.cache }}-
 
       - name: Build ${{ inputs.name }} player
-        uses: game-ci/unity-builder@v4.8.2
+        shell: bash
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          unityVersion: 2021.3.19f1
-          targetPlatform: ${{ inputs.target }}
-          buildMethod: ${{ inputs.method }}
-          providerStrategy: ${{ inputs.provider_strategy }}
-          skipActivation: ${{ inputs.skip_activation }}
-          customParameters: >-
-            -buildTarget ${{ inputs.target }}
-            -windowstrikeVersion ${{ steps.metadata.outputs.version }}
-            ${{ steps.metadata.outputs.buildOptions }}
-          versioning: None
-          # The custom method regenerates the prototype scene and writes
-          # platform-specific PlayerSettings before building.
-          allowDirtyBuild: true
+          UNITY_EDITOR: ${{ vars.UNITY_EDITOR || '/Applications/Unity/Hub/Editor/2021.3.19f1/Unity.app/Contents/MacOS/Unity' }}
+        run: |
+          set +e
+          "$UNITY_EDITOR" -batchmode -nographics -quit \
+            -projectPath "$GITHUB_WORKSPACE" \
+            -buildTarget "${{ inputs.target }}" \
+            -windowstrikeVersion "${{ steps.metadata.outputs.version }}" \
+            ${{ steps.metadata.outputs.buildOptions }} \
+            -executeMethod "${{ inputs.method }}" \
+            -logFile "$GITHUB_WORKSPACE/build-${{ inputs.slug }}.log"
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            tail -200 "$GITHUB_WORKSPACE/build-${{ inputs.slug }}.log" || true
+            exit "$status"
+          fi
 
       - name: Package macOS app
         if: inputs.target == 'StandaloneOSX'

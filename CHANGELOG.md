@@ -22,8 +22,9 @@ and this project intends to use [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Removed Odin Inspector and ParrelSync from the public tree.
-- GitHub Actions now targets the local self-hosted `windowstrike-macos` runner
-  with `providerStrategy=local-system` and `skipActivation=true`.
+- GitHub Actions now invokes the local Unity CLI directly on the self-hosted
+  `windowstrike-macos` runner.
+- GameCI/Docker is no longer used by the build workflow.
 - Hosted tag/push builds are disabled while the Actions budget is $0; use the
   local build script or the self-hosted workflow.
 - macOS signing is optional for manual development builds.

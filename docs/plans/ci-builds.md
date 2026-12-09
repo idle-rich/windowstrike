@@ -1,9 +1,8 @@
 # macOS / Windows 构建与发布
 
 > **当前发布方式：本机 self-hosted runner + 本地脚本。** GitHub Actions 的 job 在
-> 本机 `windowstrike-macos` runner 上执行，使用已安装且已激活的 Unity
-> (`providerStrategy=local-system`, `skipActivation=true`)；也可以直接用
-> `scripts/build-local.sh`。托管 runner 受组织预算限制，未启用。
+> 本机 `windowstrike-macos` runner 上执行，直接调用已安装且已激活的 Unity CLI；
+> 也可以直接用 `scripts/build-local.sh`。托管 runner 受组织预算限制，未启用。
 
 ## 结论
 

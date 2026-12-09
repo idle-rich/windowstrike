@@ -1,8 +1,8 @@
 name: Build and release desktop packages
 
 # This workflow targets the local self-hosted macOS runner
-# (`windowstrike-macos`) and uses the locally installed, licensed Unity editor
-# with providerStrategy=local-system. Hosted Actions remain disabled by budget.
+# (`windowstrike-macos`) and invokes the locally installed, licensed Unity
+# editor directly. Hosted Actions remain disabled by budget.
 
 on:
   workflow_dispatch:
@@ -71,13 +71,7 @@ jobs:
       extension: tar.gz
       build_type: ${{ github.event_name == 'workflow_dispatch' && inputs.build_type || 'release' }}
       runner: windowstrike-macos
-      provider_strategy: local-system
-      skip_activation: "true"
-    secrets:
-      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    # No Unity secrets are required on the self-hosted runner.
 
   build-windows:
     name: Build Windows x64
@@ -93,13 +87,7 @@ jobs:
       extension: zip
       build_type: ${{ github.event_name == 'workflow_dispatch' && inputs.build_type || 'release' }}
       runner: windowstrike-macos
-      provider_strategy: local-system
-      skip_activation: "true"
-    secrets:
-      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    # No Unity secrets are required on the self-hosted runner.
 
   sign-macos:
     name: Sign macOS package
