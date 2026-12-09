@@ -12,6 +12,13 @@ replacement for the license files shipped with each component.
 > replaced, and the license decision is recorded in
 > [the open-source readiness checklist](docs/plans/open-source-readiness.md).
 
+## 0. Project license
+
+- Source code: GPL-3.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+- Contra-derived assets/names: `internal-reference`; **not covered by the code
+  license** and not redistributable without separate rights.
+- Other third-party components: governed by their own licenses, listed below.
+
 ## 1. Summary
 
 | Component | Path | License | Public redistribution |

@@ -1,0 +1,20 @@
+WindowStrike
+Copyright (C) 2026 The WindowStrike Authors
+
+The source code in this repository is licensed under the GNU General Public
+License, version 3 (GPL-3.0). See LICENSE.
+
+The following material is NOT covered by that code license and is not cleared
+for public redistribution:
+
+- Contra-Unity-derived code and assets, and all Contra names, characters, art,
+  audio, UI and other third-party material; these are internal-reference only.
+- Assets under Assets/Data and Assets/Scenes that contain third-party art/audio
+  with uncleared rights.
+- Mirror, DOTween, Sirenix Odin Inspector, ParrelSync and Unity packages, which
+  are governed by their own licenses.
+
+See THIRD_PARTY_NOTICES.md and docs/provenance.md for details.
+
+This repository is currently private and is being prepared for a future public
+release. Do not publish builds containing internal-reference assets.

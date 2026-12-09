@@ -37,6 +37,7 @@ macOS 窗口几何使用桌面逻辑点，Unity 在 Retina 屏幕上使用更高
 - [隐私说明](PRIVACY.md)
 - [安全策略](SECURITY.md)
 - [开源准备检查表](docs/plans/open-source-readiness.md)
+- [许可证与素材边界](docs/licensing.md)
 - [构建说明](docs/building.md)
 - [平台支持](docs/platform-support.md)
 - [常见问题](docs/faq.md)
@@ -49,10 +50,10 @@ macOS 窗口几何使用桌面逻辑点，Unity 在 Retina 屏幕上使用更高
 
 ## 使用边界
 
-- 仓库位于私有 GitHub 远程，按闭源内部学习项目管理。
-- 战斗手感、人物、敌人代码和临时素材参考 `RanZelong/Contra-Unity` 的固定提交；任何复制进入本仓库的上游代码都必须保留来源与 GPL-3.0 记录。
-- 《魂斗罗》名称、角色、画面、音乐和其他素材可能涉及第三方权利。当前参考素材不得进入公开或商业构建。
-- 对外发布前必须替换为原创或获得明确授权的角色、敌人、美术、音乐与音效，并重新评估代码许可证。
+- 仓库当前为私有，正在按开源项目结构整理，尚未公开。
+- 代码采用 GPL-3.0（见 [LICENSE](LICENSE)）；上游代码来源和修改记录见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [docs/provenance.md](docs/provenance.md)。
+- Contra 名称、角色、画面、音乐等素材为 `internal-reference`，不属于代码许可证范围，不得进入公开或商业构建。
+- 公开版发布前必须替换或取得授权全部参考素材，并完成 [docs/licensing.md](docs/licensing.md) 中的公开发布门禁。
 
 ## 目标平台
 
