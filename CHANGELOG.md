@@ -9,6 +9,7 @@ and this project intends to use [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `scripts/build-local.sh` for local macOS/Windows builds and optional release upload.
 - Clean public import at `idle-rich/windowstrike-open`.
 - KONAMI asset license notice (`LICENSE-ASSETS.md`), licensee 王杨不劳,
   2025-01-01 through 2029-12-31.
@@ -21,6 +22,8 @@ and this project intends to use [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Removed Odin Inspector and ParrelSync from the public tree.
+- Hosted tag/push builds are disabled while the Actions budget is $0; use the
+  local build script.
 - macOS signing is optional for manual development builds.
 - macOS and Windows builds run as independent CI jobs.
 

@@ -1,5 +1,9 @@
 name: Build and release desktop packages
 
+# Hosted Actions are disabled while the organization's Actions budget is $0.
+# Use scripts/build-local.sh for local release builds. This workflow remains
+# manually dispatchable for future budget or self-hosted setups.
+
 on:
   workflow_dispatch:
     inputs:
@@ -19,12 +23,6 @@ on:
         options:
           - "false"
           - "true"
-  push:
-    branches:
-      - main
-    tags:
-      - "v*"
-  pull_request:
 
 permissions:
   contents: read

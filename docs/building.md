@@ -29,15 +29,31 @@ Unity EditMode tests:
 1. Open **Window → General → Test Runner**.
 2. Select **EditMode** and run all tests.
 
-## Local player builds
+## Local build and release (recommended)
+
+GitHub-hosted Actions are disabled while the organization's Actions budget is
+$0. Build and package both platforms locally:
+
+```bash
+./scripts/build-local.sh --version 1.0.0
+./scripts/build-local.sh --version 1.0.0 --release
+```
+
+- `--clean` removes `Library/` and `Builds/` first; use it after dependency changes.
+- `--release` creates/updates `v<version>` on `GH_REPO` (default
+  `idle-rich/windowstrike`).
+- Core tests run automatically when `dotnet` is available; set `DOTNET` if it is
+  not on `PATH`.
+- Windows Build Support must be installed for the Windows player.
+
+## Manual batch commands
 
 Use the editor build methods:
 
 - `WindowStrike.EditorTools.WindowStrikeBuild.BuildMacPrototype`
 - `WindowStrike.EditorTools.WindowStrikeBuild.BuildWindowsPrototype`
 
-Editor menu entries exist under the `WindowStrike/` menu; their labels are being
-renamed as part of the clean-room pass.
+Editor menu entries exist under the `WindowStrike/` menu.
 
 Batch examples:
 

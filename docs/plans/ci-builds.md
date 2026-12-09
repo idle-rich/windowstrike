@@ -1,8 +1,12 @@
-# macOS / Windows 自动构建
+# macOS / Windows 构建与发布
+
+> **当前发布方式：本地构建。** GitHub Actions 受组织预算限制；请优先使用
+> `scripts/build-local.sh`。下方托管 CI 流程保留给未来恢复预算或 self-hosted
+> runner。
 
 ## 结论
 
-仓库通过 `.github/workflows/build-desktop.yml` 自动构建两个版本化试玩包：
+本地脚本（或预算恢复后的 CI）构建两个版本化试玩包：
 
 - `WindowStrike-<version>-macOS.tar.gz`；
 - `WindowStrike-<version>-Windows-x64.zip`。
