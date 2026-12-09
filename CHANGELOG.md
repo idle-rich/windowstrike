@@ -9,6 +9,7 @@ and this project intends to use [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- GPL-3.0 code license and asset carve-out notice.
 - Open-source readiness checklist.
 - Third-party notices and provenance baseline.
 - Privacy and security policies.

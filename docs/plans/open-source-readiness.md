@@ -48,7 +48,8 @@ status: active
 
 ### 3.1 许可证与上游代码
 
-- [ ] **LEGAL-01 确定代码许可证**
+- [x] **LEGAL-01 确定代码许可证**
+  - 2026-12-09 选定 GPL-3.0；见 [docs/licensing.md](../licensing.md)、`LICENSE`、`NOTICE`；
   - 保留上游派生代码：按 GPL-3.0 公开发布，保留版权、来源和许可证；
   - 使用 MIT/Apache-2.0：必须 clean-room 重写上游派生代码，不能直接复制；
   - 完成标准：根目录 `LICENSE` 与决策记录一致。
@@ -56,9 +57,10 @@ status: active
   - 对 `RanZelong/Contra-Unity` 固定提交 `b8a4430c3ea007101971aaf4443c1366ccc33d4a` 建立文件级清单；
   - 记录 source repository、commit、source path、destination path、license、修改摘要；
   - 完成标准：`docs/provenance.md` + 可选 `provenance.json`。
-- [ ] **LEGAL-03 第三方许可证登记**
+- [x] **LEGAL-03 第三方许可证登记**
   - 登记 Mirror、BouncyCastle、Mono.Cecil、SimpleWeb、Telepathy、KCP 等 `Assets/Mirror` 依赖的许可证；
   - 完成标准：根目录 `THIRD_PARTY_NOTICES.md`。
+  - 2026-12-09：已建立基线，新增依赖时需同步更新。
 - [ ] **LEGAL-04 决定是否保留 Mirror**
   - 单人原型不需要 Mirror；保留则必须登记许可证和网络代码边界，移除则同步清理 372 个文件与 asmdef 引用；
   - 完成标准：`WindowStrike.Runtime.asmdef` 不再无条件引用 Mirror。
@@ -269,9 +271,9 @@ gh release view v1.0.0 -R idle-rich/windowstrike
 
 | 决策 | 选项 | 建议 |
 | --- | --- | --- |
-| 代码许可证 | GPL-3.0 / clean-room 后 MIT/Apache | 先决定，影响所有后续工作 |
-| Contra 素材 | 替换 / 获得授权 | 公开构建必须替换或授权 |
-| 仓库历史 | 完整历史 / 干净根提交 | 保留 provenance，避免来源断档 |
-| 平台范围 | macOS first / Windows 同步 | 诚实标注 Windows 验收状态 |
+| 代码许可证 | GPL-3.0（2026-12-09 已决定） | 见 [docs/licensing.md](../licensing.md) |
+| Contra 素材 | 私有阶段保留 `internal-reference`；公开前替换/授权 | 公开构建必须替换或授权 |
+| 仓库历史 | 私有整理阶段；公开历史策略待发布前决定 | 当前保留原仓库，不立即公开 |
+| 平台范围 | macOS first；Windows preview | 暂无 Windows 11 真机，先 macOS |
 | 签名策略 | ad-hoc / Developer ID 公证 | 内部 ad-hoc；公开发布再评估公证 |
 | Unity 版本 | 锁定 2021.3.19f1 / 升级 | 先锁定，升级另立计划 |
