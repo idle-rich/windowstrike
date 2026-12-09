@@ -1,0 +1,36 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project intends to use [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- Open-source readiness checklist.
+- Third-party notices and provenance baseline.
+- Privacy and security policies.
+- Contribution, support and community files.
+
+### Changed
+
+- macOS signing is optional for manual development builds.
+- macOS and Windows builds run as independent CI jobs.
+
+## [1.0.0] - 2026-12-09
+
+### Added
+
+- Desktop overlay prototype with real window top edges as platforms.
+- Single-player desktop modes and local session flow.
+- Core window/platform rules and EditMode tests.
+- macOS CoreGraphics and Windows Win32/DWM desktop adapters.
+- CI build, ad-hoc macOS signing, and private GitHub Release pipeline.
+
+### Fixed
+
+- Unity Library cache reuse across code changes.
+- Release publishing uses `GH_REPO` without a checkout.
+- Runner disk-space exhaustion during Unity package import.
