@@ -34,6 +34,7 @@ macOS 窗口几何使用桌面逻辑点，Unity 在 Retina 屏幕上使用更高
 - [Windows 与 macOS 功能对齐方案](docs/architecture/windows-alignment.md)
 - [Windows 11 真机验收表](docs/plans/windows-validation.md)
 - [Windows 11 真机验收前代码预审](docs/plans/windows-preflight-review.md)
+- [开源准备检查表](docs/plans/open-source-readiness.md)
 - [macOS / Windows 自动构建](docs/plans/ci-builds.md)
 
 ## 使用边界
