@@ -37,6 +37,10 @@ macOS 窗口几何使用桌面逻辑点，Unity 在 Retina 屏幕上使用更高
 - [隐私说明](PRIVACY.md)
 - [安全策略](SECURITY.md)
 - [开源准备检查表](docs/plans/open-source-readiness.md)
+- [贡献指南](CONTRIBUTING.md)
+- [行为准则](CODE_OF_CONDUCT.md)
+- [变更记录](CHANGELOG.md)
+- [支持](SUPPORT.md)
 - [macOS / Windows 自动构建](docs/plans/ci-builds.md)
 
 ## 使用边界
