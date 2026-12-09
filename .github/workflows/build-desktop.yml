@@ -140,16 +140,26 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    if: github.ref_type == 'tag'
+    # Publish even if the optional signing runner is unavailable; the unsigned
+    # macOS artifact is used as a fallback.
+    if: always() && github.ref_type == 'tag'
     needs: [build-macos, build-windows, sign-macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Download signed macOS package
+        id: signed_macos
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: windowstrike-macOS-signed
+
+      - name: Download unsigned macOS package (fallback)
+        if: steps.signed_macos.outcome != 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: windowstrike-macOS
 
       - name: Download Windows package
         uses: actions/download-artifact@v4
@@ -161,6 +171,11 @@ jobs:
         run: |
           shasum -a 256 WindowStrike-* > SHA256SUMS.txt
           version="${GITHUB_REF_NAME#v}"
+          if [ "${{ steps.signed_macos.outcome }}" = "success" ]; then
+            macos_note="The macOS package has a stable ad-hoc development signature, not Apple notarization; use the macOS Open context-menu action on first launch if needed."
+          else
+            macos_note="The macOS package is unsigned. On first launch, right-click Open, or use System Settings > Privacy & Security > Open Anyway."
+          fi
           cat > RELEASE_NOTES.md <<EOF
           WindowStrike $version internal learning build.
 
@@ -170,8 +185,7 @@ jobs:
 
           This private release contains third-party reference code and Contra-inspired
           assets for internal study only. It is not cleared for public or commercial use.
-          The macOS package has a stable ad-hoc development signature, not Apple
-          notarization; use the macOS Open context-menu action on first launch if needed.
+          $macos_note
           EOF
 
       - name: Publish release assets
