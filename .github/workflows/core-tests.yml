@@ -1,0 +1,39 @@
+name: Core tests
+
+# Hosted-runner gate for pull requests and main. This workflow only needs the
+# .NET SDK, so it runs on GitHub-hosted Ubuntu and never touches Unity or the
+# self-hosted macOS build runner.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Core tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Run Core tests
+        run: >-
+          dotnet test
+          Tests/WindowStrike.Core.Tests/WindowStrike.Core.Tests.csproj
+          --configuration Release
+          --nologo

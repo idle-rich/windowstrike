@@ -1,5 +1,62 @@
 # WindowStrike
 
+![WindowStrike preview](docs/screenshots/windowstrike-preview.svg)
+
+## Overview
+
+WindowStrike is an experimental desktop-native, single-screen action game. The top edge of each real application window becomes a one-way platform, so the player fights from the bottom edge of the screen and across the windows that are actually open on the desktop. This repository combines the complete Contra-Unity gameplay baseline with a WindowStrike desktop adaptation layer. macOS is the primary development target; Windows 11 support is a preview.
+
+## Features
+
+- **Real windows as platforms.** Only the top edge of each desktop window is solid. A transparent, borderless, always-on-top overlay renders the game over the live desktop, and window geometry refreshes at 10 Hz on macOS.
+- **Single-player modes.** Hard (1 life), Classic (3 lives) and Cheat (unlimited lives), selected from the start menu.
+- **Desktop-aware spawn rules.** Moving enemies drop in from the upper sides, with at most 3 per window. New windows receive a fixed turret or infantry within 20 seconds. Weapon crates can drop before the boss.
+- **Boss encounter.** Reach the upper half of the screen and survive for 30 seconds.
+- **Pause and resume.** `Esc` pauses at any time; on macOS, editable text fields can also trigger focus-aware auto-pause. `Control+Option+R` (macOS) or `Control+Alt+R` (Windows) resumes. Death and summary dialogs restore mouse input.
+- **Diagnostics.** `F8` switches between the real desktop and the simulator, `F9` toggles mouse passthrough, and `P` adds a simulated window.
+- **Tests.** Core logic tests run without Unity, plus Unity EditMode tests.
+
+## Download
+
+Prebuilt macOS and Windows packages are published on the GitHub Releases page:
+
+<https://github.com/idle-rich/windowstrike/releases>
+
+macOS builds are ad-hoc signed, and Windows builds are preview-only; see [Known limitations](#known-limitations).
+
+## Build from source
+
+Requirements: Unity `2021.3.19f1`, the .NET 8 SDK for the Core tests, and Unity **Windows Build Support** for the Windows player.
+
+Core tests, no Unity license required:
+
+```bash
+dotnet test Tests/WindowStrike.Core.Tests/WindowStrike.Core.Tests.csproj \
+  --configuration Release
+```
+
+Local release builds:
+
+```bash
+./scripts/build-local.sh --version 1.0.0
+./scripts/build-local.sh --version 1.0.0 --release
+```
+
+See [docs/building.md](docs/building.md) for editor menu entries, batch commands and CI details.
+
+## License
+
+Source code is licensed under **GPL-3.0**; see [LICENSE](LICENSE). Contra-related assets (names, characters, art, audio and levels) are used under a separate KONAMI license and are **not** GPL-3.0; see [LICENSE-ASSETS.md](LICENSE-ASSETS.md). Third-party components keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The linked files are the authoritative notices.
+
+## Known limitations
+
+- **macOS signing.** Release builds are ad-hoc signed and not notarized. First launch may require right-click → Open, or System Settings → Privacy & Security → Open Anyway. A stable Apple Developer ID signature is still to be set up for distribution.
+- **Windows 11 validation pending.** Windows builds and the Win32/DWM adapter exist, but real-machine validation of transparency, DPI scaling, focus behavior and stability has not been completed. Treat Windows as a preview.
+- **Multi-monitor is out of scope.** The game targets the main display and the current Space. Multi-monitor setups and windows spanning displays are not supported.
+- **Occlusion.** Pixel-perfect occlusion of complex transparent windows on macOS is not implemented.
+
+## 中文说明
+
 WindowStrike 是一个桌面原生的单屏动作游戏：真实应用窗口的顶部边缘会成为单向平台，玩家在屏幕底边与桌面窗口之间战斗。角色、敌人、武器和关卡素材依据 KONAMI 授权使用，源码采用 GPL-3.0。
 
 > 当前仓库采用“完整 Contra-Unity 工程基线 + WindowStrike 桌面适配层”。macOS 开发构建已经可以在当前桌面 Space 中透明、无边框、置顶运行，并将真实窗口几何接入战场；Windows 的 Win32/DWM 适配器和 x64 交叉构建已经完成，Windows 11 真机验收尚未执行。

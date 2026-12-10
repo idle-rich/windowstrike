@@ -47,7 +47,7 @@ status: active
 | 素材许可证 | KONAMI 授权；见 `LICENSE-ASSETS.md` |
 | 导入日期 | 2026-08-13 |
 | 导入方式 | 完整 Unity 工程快照，保留原路径与 `.meta` GUID |
-| 当前仓库 | `idle-rich/windowstrike-open`（clean 单根提交） |
+| 当前仓库 | `idle-rich/windowstrike`（clean 单根提交） |
 
 上游 `Assets/**`、`Packages/**`、`ProjectSettings/**` 整体按快照导入。详细文件
 映射和修改记录见
@@ -86,9 +86,11 @@ status: active
 完整修改摘要见
 [UPSTREAM.md](../Assets/ThirdParty/ContraUnity/UPSTREAM.md)。
 
-## 6. 文件级清单（待完成）
+## 6. 文件级清单
 
-当前只做到目录级。公开发布后仍需补文件级 manifest，至少包含：
+文件级清单位于仓库根目录的 [`provenance.json`](../provenance.json)，由
+[`scripts/generate-provenance.sh`](../scripts/generate-provenance.sh) 从
+`git ls-files` 生成。每个条目包含：
 
 ```text
 path
@@ -100,7 +102,16 @@ build_scope
 modified
 ```
 
-建议输出 `provenance.json`，由脚本从 `git ls-files` 生成并人工校对。
+维护方式：
+
+```bash
+scripts/generate-provenance.sh          # 重新生成 provenance.json
+scripts/generate-provenance.sh --check  # 清单缺失或过期时以非零状态退出
+```
+
+`generated_at` 使用固定占位值 `2026-12-09`，保证同一文件树重复生成的结果一致；
+`--check` 适合在 CI 中确认清单与 `git ls-files` 同步。新增、删除或重命名受版本
+控制的文件后，先运行生成脚本更新清单。
 
 ## 7. 公开发布门禁
 

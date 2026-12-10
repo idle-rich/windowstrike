@@ -2,7 +2,8 @@
 
 WindowStrike is an open-source project. This file inventories third-party code,
 assets and packages. It is a summary, not a replacement for the license files
-shipped with each component.
+shipped with each component. For the current review status and action items, see
+[docs/third-party-review.md](docs/third-party-review.md).
 
 > **License split**
 > Source code is GPL-3.0 (`LICENSE`). Contra-related assets are used under a
@@ -99,5 +100,5 @@ follow Unity's package licenses and terms.
 - [x] Add `LICENSE`, `LICENSE-ASSETS.md`, `NOTICE`.
 - [ ] Re-check Mirror's Asset Store EULA for the public tree.
 - [ ] Keep the DOTween notice with the public tree.
-- [ ] Generate a file-level provenance manifest.
+- [x] Generate a file-level provenance manifest; review pending.
 - [ ] Complete Windows 11 real-machine validation.

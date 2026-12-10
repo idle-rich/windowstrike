@@ -4,6 +4,9 @@
 > 本机 `windowstrike-macos` runner 上执行，直接调用已安装且已激活的 Unity CLI；
 > 也可以直接用 `scripts/build-local.sh`。托管 runner 受组织预算限制，未启用。
 
+runner 的安装、启停、移除、注册令牌轮换与安全模型见
+[self-hosted runner 文档](../self-hosted-runner.md)。
+
 ## 结论
 
 当前流程构建两个版本化试玩包：

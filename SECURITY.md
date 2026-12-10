@@ -43,6 +43,14 @@ Out of scope:
 - Third-party code/assets are not security-reviewed; see
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## Self-hosted runner security
+
+Release builds run on the self-hosted macOS runner `windowstrike-mac`, which can
+access the local Unity license and the runner user's filesystem. Never route
+pull requests, fork code, or other untrusted triggers to it. See the
+[self-hosted runner security model](docs/self-hosted-runner.md) for setup,
+registration token rotation, and the removal procedure.
+
 ## Handling
 
 - Best-effort response; no bug bounty.

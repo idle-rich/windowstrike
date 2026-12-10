@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-labelledby="title desc">
+  <title id="title">WindowStrike illustrative preview</title>
+  <desc id="desc">A generic pixel-art style desktop scene: a soldier stands on the top edge of one application window and fires at an enemy on the top edge of another window, with a HUD and the title WindowStrike.</desc>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#080d18"/>
+      <stop offset="0.55" stop-color="#0e1526"/>
+      <stop offset="1" stop-color="#111a2d"/>
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#35e0d0" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#35e0d0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowPink" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff5c8a" stop-opacity="0.13"/>
+      <stop offset="1" stop-color="#ff5c8a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="titleBarA" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#26314f"/>
+      <stop offset="1" stop-color="#1c243b"/>
+    </linearGradient>
+    <linearGradient id="titleBarB" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2f4c"/>
+      <stop offset="1" stop-color="#1d233a"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Desktop background -->
+  <rect width="1200" height="675" fill="url(#bg)"/>
+  <rect width="1200" height="675" fill="url(#grid)"/>
+  <ellipse cx="880" cy="170" rx="420" ry="260" fill="url(#glowCyan)"/>
+  <ellipse cx="250" cy="590" rx="380" ry="220" fill="url(#glowPink)"/>
+
+  <!-- Faint desktop particles -->
+  <g fill="#9fb4d8" opacity="0.28">
+    <rect x="182" y="214" width="3" height="3"/>
+    <rect x="348" y="182" width="2" height="2"/>
+    <rect x="522" y="244" width="3" height="3"/>
+    <rect x="604" y="150" width="2" height="2"/>
+    <rect x="774" y="122" width="3" height="3"/>
+    <rect x="948" y="206" width="2" height="2"/>
+    <rect x="1092" y="266" width="3" height="3"/>
+    <rect x="1018" y="132" width="2" height="2"/>
+  </g>
+
+  <!-- Title -->
+  <rect x="64" y="64" width="56" height="6" fill="#35e0d0"/>
+  <text x="64" y="128" font-family="'Courier New', Courier, monospace" font-size="56" font-weight="700" letter-spacing="1" fill="#f4f7ff">Window<tspan fill="#35e0d0">Strike</tspan></text>
+  <text x="66" y="157" font-family="'Courier New', Courier, monospace" font-size="15" letter-spacing="2" fill="#93a0bd">DESKTOP-WINDOW ACTION PROTOTYPE</text>
+
+  <!-- HUD -->
+  <g font-family="'Courier New', Courier, monospace">
+    <rect x="838" y="62" width="298" height="90" fill="#080d18" fill-opacity="0.78" stroke="#35e0d0" stroke-opacity="0.4" stroke-width="2"/>
+    <path d="M850 74v-12h12" fill="none" stroke="#35e0d0" stroke-width="2"/>
+    <path d="M1124 74v-12h-12" fill="none" stroke="#35e0d0" stroke-width="2"/>
+
+    <text x="858" y="88" font-size="11" letter-spacing="2" fill="#8ea3c4">LIVES</text>
+    <g fill="#ff5c7a">
+      <g transform="translate(858,96)">
+        <rect width="4" height="3"/><rect x="6" width="4" height="3"/>
+        <rect y="2" width="10" height="4"/><rect x="2" y="6" width="6" height="3"/>
+      </g>
+      <g transform="translate(878,96)">
+        <rect width="4" height="3"/><rect x="6" width="4" height="3"/>
+        <rect y="2" width="10" height="4"/><rect x="2" y="6" width="6" height="3"/>
+      </g>
+      <g transform="translate(898,96)">
+        <rect width="4" height="3"/><rect x="6" width="4" height="3"/>
+        <rect y="2" width="10" height="4"/><rect x="2" y="6" width="6" height="3"/>
+      </g>
+    </g>
+    <text x="858" y="140" font-size="12" letter-spacing="2" fill="#ffd166">WAVE 03</text>
+
+    <text x="1006" y="88" font-size="11" letter-spacing="2" fill="#8ea3c4">SCORE</text>
+    <text x="1006" y="116" font-size="19" font-weight="700" letter-spacing="1" fill="#f4f7ff">004200</text>
+  </g>
+
+  <!-- Back window: BROWSER -->
+  <g shape-rendering="crispEdges">
+    <rect x="640" y="350" width="480" height="292" fill="#131a2c" stroke="#2b3654" stroke-width="2"/>
+    <rect x="642" y="352" width="476" height="32" fill="url(#titleBarB)"/>
+    <rect x="658" y="364" width="8" height="8" fill="#ff5f56"/>
+    <rect x="674" y="364" width="8" height="8" fill="#ffbd2e"/>
+    <rect x="690" y="364" width="8" height="8" fill="#27c93f"/>
+    <text x="716" y="375" font-family="'Courier New', Courier, monospace" font-size="12" letter-spacing="2" fill="#8b98b8">BROWSER</text>
+
+    <rect x="660" y="398" width="440" height="32" fill="#1b2540"/>
+    <rect x="674" y="410" width="170" height="8" fill="#31405f"/>
+    <rect x="1054" y="410" width="32" height="8" fill="#35e0d0" fill-opacity="0.55"/>
+
+    <rect x="660" y="448" width="430" height="10" fill="#2a3450"/>
+    <rect x="660" y="468" width="392" height="10" fill="#232d47"/>
+    <rect x="660" y="488" width="414" height="10" fill="#232d47"/>
+
+    <rect x="660" y="520" width="130" height="100" fill="#1a2440" stroke="#2a3450" stroke-width="2"/>
+    <rect x="674" y="536" width="102" height="44" fill="#26345a"/>
+    <rect x="674" y="590" width="76" height="8" fill="#31405f"/>
+    <rect x="810" y="520" width="130" height="100" fill="#1a2440" stroke="#2a3450" stroke-width="2"/>
+    <rect x="824" y="536" width="102" height="44" fill="#243a52"/>
+    <rect x="824" y="590" width="62" height="8" fill="#31405f"/>
+    <rect x="960" y="520" width="130" height="100" fill="#1a2440" stroke="#2a3450" stroke-width="2"/>
+    <rect x="974" y="536" width="102" height="44" fill="#2c3358"/>
+    <rect x="974" y="590" width="88" height="8" fill="#31405f"/>
+
+    <!-- platform edge -->
+    <rect x="640" y="342" width="480" height="14" fill="#ff5c8a" fill-opacity="0.14"/>
+    <rect x="640" y="346" width="480" height="6" fill="#ff5c8a"/>
+  </g>
+
+  <!-- Front window: EDITOR -->
+  <g shape-rendering="crispEdges">
+    <rect x="96" y="430" width="470" height="212" fill="#151d30" stroke="#2b3654" stroke-width="2"/>
+    <rect x="98" y="432" width="466" height="32" fill="url(#titleBarA)"/>
+    <rect x="114" y="444" width="8" height="8" fill="#ff5f56"/>
+    <rect x="130" y="444" width="8" height="8" fill="#ffbd2e"/>
+    <rect x="146" y="444" width="8" height="8" fill="#27c93f"/>
+    <text x="172" y="455" font-family="'Courier New', Courier, monospace" font-size="12" letter-spacing="2" fill="#8b98b8">EDITOR</text>
+
+    <rect x="114" y="482" width="120" height="142" fill="#1a2237"/>
+    <rect x="126" y="496" width="88" height="8" fill="#35e0d0" fill-opacity="0.55"/>
+    <rect x="126" y="514" width="72" height="8" fill="#2c3856"/>
+    <rect x="126" y="532" width="84" height="8" fill="#2c3856"/>
+    <rect x="126" y="550" width="62" height="8" fill="#2c3856"/>
+    <rect x="126" y="568" width="78" height="8" fill="#2c3856"/>
+
+    <rect x="252" y="486" width="280" height="10" fill="#2d3853"/>
+    <rect x="252" y="506" width="238" height="10" fill="#252f48"/>
+    <rect x="252" y="526" width="298" height="10" fill="#252f48"/>
+    <rect x="252" y="546" width="196" height="10" fill="#252f48"/>
+
+    <rect x="252" y="572" width="292" height="52" fill="#101728" stroke="#2a3450" stroke-width="2"/>
+    <rect x="266" y="596" width="24" height="16" fill="#35e0d0" fill-opacity="0.8"/>
+    <rect x="298" y="586" width="24" height="26" fill="#35e0d0" fill-opacity="0.55"/>
+    <rect x="330" y="602" width="24" height="10" fill="#35e0d0" fill-opacity="0.4"/>
+    <rect x="362" y="590" width="24" height="22" fill="#ffd166" fill-opacity="0.7"/>
+    <rect x="394" y="582" width="24" height="30" fill="#ff5c8a" fill-opacity="0.65"/>
+    <rect x="426" y="598" width="24" height="14" fill="#ffd166" fill-opacity="0.45"/>
+
+    <!-- platform edge -->
+    <rect x="96" y="422" width="470" height="14" fill="#35e0d0" fill-opacity="0.14"/>
+    <rect x="96" y="426" width="470" height="6" fill="#35e0d0"/>
+  </g>
+
+  <!-- Generic soldier on the front window -->
+  <g transform="translate(236,376) scale(1.4)" shape-rendering="crispEdges">
+    <!-- helmet -->
+    <rect x="7" y="0" width="16" height="3" fill="#8abf4f"/>
+    <rect x="5" y="3" width="20" height="4" fill="#6ea63e"/>
+    <!-- face -->
+    <rect x="9" y="7" width="12" height="6" fill="#f0b98b"/>
+    <rect x="17" y="9" width="3" height="2" fill="#1b2330"/>
+    <!-- body -->
+    <rect x="7" y="13" width="16" height="15" fill="#58a63d"/>
+    <rect x="9" y="15" width="12" height="4" fill="#3f7d2e"/>
+    <rect x="7" y="27" width="16" height="3" fill="#263b22"/>
+    <!-- legs -->
+    <rect x="8" y="30" width="5" height="7" fill="#466b34"/>
+    <rect x="16" y="30" width="5" height="7" fill="#3c5c2c"/>
+    <rect x="6" y="37" width="7" height="3" fill="#20262f"/>
+    <rect x="15" y="37" width="7" height="3" fill="#20262f"/>
+    <!-- arm and rifle -->
+    <rect x="21" y="16" width="5" height="5" fill="#f0b98b"/>
+    <rect x="23" y="17" width="10" height="4" fill="#aab2c0"/>
+    <rect x="30" y="15" width="3" height="8" fill="#7d8695"/>
+  </g>
+
+  <!-- Generic enemy on the back window -->
+  <g transform="translate(792,314)" shape-rendering="crispEdges">
+    <rect x="4" y="0" width="14" height="8" fill="#d05a6e"/>
+    <rect x="6" y="3" width="4" height="2" fill="#ffe7b0"/>
+    <rect x="2" y="8" width="18" height="18" fill="#9b3d55"/>
+    <rect x="4" y="11" width="14" height="4" fill="#702b41"/>
+    <rect x="3" y="26" width="5" height="10" fill="#6f2b40"/>
+    <rect x="13" y="26" width="5" height="10" fill="#5c2337"/>
+    <rect x="1" y="36" width="7" height="2" fill="#231824"/>
+    <rect x="12" y="36" width="7" height="2" fill="#231824"/>
+    <!-- rifle aimed left -->
+    <rect x="-10" y="13" width="12" height="4" fill="#aab2c0"/>
+    <rect x="0" y="12" width="5" height="6" fill="#d05a6e"/>
+  </g>
+
+  <!-- Player bullets angled toward the enemy -->
+  <g shape-rendering="crispEdges">
+    <g transform="translate(330,396) rotate(-9)">
+      <rect x="-22" y="1" width="22" height="2" fill="#ffd166" fill-opacity="0.35"/>
+      <rect x="0" y="0" width="10" height="4" fill="#ffe08a"/>
+    </g>
+    <g transform="translate(392,387) rotate(-9)">
+      <rect x="-22" y="1" width="22" height="2" fill="#ffd166" fill-opacity="0.35"/>
+      <rect x="0" y="0" width="10" height="4" fill="#ffe08a"/>
+    </g>
+    <g transform="translate(454,378) rotate(-9)">
+      <rect x="-22" y="1" width="22" height="2" fill="#ffd166" fill-opacity="0.35"/>
+      <rect x="0" y="0" width="10" height="4" fill="#ffe08a"/>
+    </g>
+    <g transform="translate(516,369) rotate(-9)">
+      <rect x="-22" y="1" width="22" height="2" fill="#ffd166" fill-opacity="0.35"/>
+      <rect x="0" y="0" width="10" height="4" fill="#ffe08a"/>
+    </g>
+  </g>
+
+  <!-- Enemy bullets angled toward the soldier -->
+  <g shape-rendering="crispEdges">
+    <g transform="translate(704,340) rotate(8)">
+      <rect x="9" y="1" width="18" height="2" fill="#ff5c8a" fill-opacity="0.3"/>
+      <rect x="0" y="0" width="9" height="4" fill="#ff8aa5"/>
+    </g>
+    <g transform="translate(646,349) rotate(8)">
+      <rect x="9" y="1" width="18" height="2" fill="#ff5c8a" fill-opacity="0.3"/>
+      <rect x="0" y="0" width="9" height="4" fill="#ff8aa5"/>
+    </g>
+  </g>
+
+  <!-- Caption -->
+  <text x="1136" y="658" text-anchor="end" font-family="'Courier New', Courier, monospace" font-size="13" fill="#7e8aa6">Illustrative preview — not a Contra asset</text>
+</svg>
