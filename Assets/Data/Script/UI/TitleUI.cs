@@ -2,6 +2,7 @@ using DG.Tweening;
 using Modules.MessageSystem;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using WindowStrike.Gameplay;
 using WindowStrike.RuntimeDesktop;
 
@@ -20,12 +21,12 @@ namespace Contra.UI
             WindowStrikeGameMode.Cheat
         };
 
+        private readonly Text[] _modeRows = new Text[Modes.Length];
+        private SelectList _list;
+        private Vector2 _pointer;
+        private int _highlight = -1;
+        private static readonly Color Muted = new Color32(177, 190, 212, 255);
         private static readonly Color Accent = new Color32(255, 218, 92, 255);
-
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-        private Button _settings;
-        private Text _pauseStatus;
-#endif
 
         private void Start()
         {
@@ -44,6 +45,9 @@ namespace Contra.UI
                 return;
             }
 
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            MacOsScreenGeometry.FitTitleWindow();
+#endif
             var page = transform.Find("Page0") as RectTransform;
             var list = page?.Find("SelectList")?.GetComponent<SelectList>();
             if (list == null)
@@ -52,6 +56,7 @@ namespace Contra.UI
                 return;
             }
 
+            _list = list;
             ConfigureModeOptions(page, list);
             page.gameObject.SetActive(true);
             page.anchoredPosition = Vector2.right * GetComponent<RectTransform>().rect.width;
@@ -61,6 +66,7 @@ namespace Contra.UI
                 .SetLink(gameObject)
                 .OnComplete(() =>
                 {
+                    _pointer = Mouse.current?.position.ReadValue() ?? Vector2.zero;
                     UIInput.Inst.Enable = true;
                     SoundManager.Inst.Play(SoundManager.SoundType.BGM, "Title", false);
                 });
@@ -71,22 +77,26 @@ namespace Contra.UI
             // Title.unity uses a 256 x 240 expanding canvas and a fixed 8 x 8
             // bitmap font. Keep both columns inside that minimum canvas.
             var icon = page.Find("Icon").GetComponent<Image>();
-            icon.rectTransform.anchoredPosition = new Vector2(0f, 70f);
+            icon.rectTransform.anchoredPosition = new Vector2(0f, 75f);
+            icon.rectTransform.sizeDelta = new Vector2(168f, 70f);
             icon.raycastTarget = false;
             var portrait = page.Find("Pic").GetComponent<Image>();
-            portrait.rectTransform.anchoredPosition = new Vector2(75f, -14f);
+            portrait.rectTransform.anchoredPosition = new Vector2(78f, -4f);
             portrait.raycastTarget = false;
             portrait.gameObject.SetActive(true);
 
             var rows = list.GetComponent<RectTransform>();
             rows.sizeDelta = new Vector2(144f, 80f);
-            rows.anchoredPosition = new Vector2(-47f, -14f);
+            rows.anchoredPosition = new Vector2(-48f, -4f);
             var heading = rows.Find("Description").GetComponent<Text>();
-            heading.text = "SINGLE PLAYER";
+            heading.rectTransform.sizeDelta = new Vector2(144f, 20f);
+            heading.rectTransform.anchoredPosition = new Vector2(72f, -10f);
+            heading.text = "SELECT MODE";
             heading.color = Accent;
             heading.raycastTarget = false;
 
             var cursor = rows.Find("Cursor").GetComponent<Image>();
+            WindowStrike.Simulation.DesktopRoundFlowRuntime.MenuCursor = cursor.sprite;
             cursor.raycastTarget = false;
             cursor.gameObject.SetActive(true);
 
@@ -104,10 +114,15 @@ namespace Contra.UI
 
                 // The first three cells leave space for the selection cursor.
                 var text = child.GetComponent<Text>();
+                // Include the life count in the hit target, not just the old short label.
+                _modeRows[index] = text;
+                text.rectTransform.sizeDelta = new Vector2(148f, 20f);
+                text.rectTransform.anchoredPosition = new Vector2(74f, -30f - 20f * index);
                 text.text = $"   {rules.DisplayName,-7}{lives,8}";
                 text.color = Color.white;
                 text.horizontalOverflow = HorizontalWrapMode.Overflow;
                 var button = MakeButton(text);
+                button.transition = Selectable.Transition.None;
                 button.onClick.AddListener(() =>
                 {
                     if (UIInput.Inst.Enable)
@@ -118,10 +133,37 @@ namespace Contra.UI
                 });
             }
 
-            CreateLabel(page, heading.font, "Controls", "W/S J PLAY  ESC PAUSE F10 QUIT", -64f);
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            ConfigurePauseSettings(page, heading.font);
-#endif
+            CreateLabel(page, heading.font, "Navigation", "W/S SELECT  J OR ENTER PLAY", -49f).color = Accent;
+            CreateLabel(page, heading.font, "Controls", "A/D MOVE   J FIRE   K JUMP", -62f).color = Muted;
+            CreateLabel(page, heading.font, "Shortcuts", "ESC PAUSE       F10 QUIT", -75f).color = Muted;
+            CreateLabel(page, heading.font, "Focus", "SWITCH APPS TO PAUSE", -96f).color = Muted;
+        }
+
+        private void LateUpdate()
+        {
+            if (_list == null || !UIInput.Inst.Enable)
+                return;
+
+            // A stationary mouse must not override subsequent keyboard navigation.
+            var mouse = Mouse.current;
+            if (mouse != null && _pointer != mouse.position.ReadValue())
+            {
+                _pointer = mouse.position.ReadValue();
+                for (var i = 0; i < _modeRows.Length; i++)
+                {
+                    if (RectTransformUtility.RectangleContainsScreenPoint(_modeRows[i].rectTransform, _pointer))
+                    {
+                        _list.PointTo(i);
+                        break;
+                    }
+                }
+            }
+
+            if (_highlight == _list.Index)
+                return;
+            _highlight = _list.Index;
+            for (var i = 0; i < _modeRows.Length; i++)
+                _modeRows[i].color = i == _highlight ? Accent : Color.white;
         }
 
         private static Button MakeButton(Graphic target)
@@ -149,57 +191,11 @@ namespace Contra.UI
             label.rectTransform.anchoredPosition = new Vector2(0f, y);
             label.font = font;
             label.alignment = TextAnchor.MiddleCenter;
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
             label.raycastTarget = false;
             label.text = caption;
             return label;
         }
-
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-        private void ConfigurePauseSettings(Transform page, Font font)
-        {
-            var settings = new GameObject("AutoPause", typeof(RectTransform), typeof(Image))
-                .GetComponent<Image>();
-            settings.transform.SetParent(page, false);
-            settings.rectTransform.anchoredPosition = new Vector2(0f, -85f);
-            settings.rectTransform.sizeDelta = new Vector2(200f, 20f);
-            settings.color = new Color32(46, 53, 75, 255);
-            _settings = MakeButton(settings);
-            CreateLabel(settings.transform, font, "Label", "O  AUTO PAUSE SETTINGS", 0f);
-            _settings.onClick.AddListener(OpenPauseSettings);
-            UIInput.Inst.OnSettings.AddListener(OpenPauseSettings);
-
-            _pauseStatus = CreateLabel(page, font, "PauseStatus", "", -104f);
-            RefreshPauseStatus();
-        }
-
-        private void OpenPauseSettings()
-        {
-            if (!UIInput.Inst.Enable || !_settings.isActiveAndEnabled)
-                return;
-
-            // Only an explicit request should prompt for Accessibility.
-            if (!MacOsTextInputFocusDetector.RequestAuthorizationIfNeeded())
-            {
-                Application.OpenURL(
-                    "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility");
-            }
-            RefreshPauseStatus();
-        }
-
-        private void OnApplicationFocus(bool focused)
-        {
-            if (focused && _settings != null)
-                RefreshPauseStatus();
-        }
-
-        private void RefreshPauseStatus()
-        {
-            var authorized = MacOsTextInputFocusDetector.IsAuthorized();
-            _settings.gameObject.SetActive(!authorized);
-            _pauseStatus.text = authorized ? "AUTO PAUSE ON" : "ESC ONLY  NO TEXT IS READ";
-            _pauseStatus.color = authorized ? Accent : new Color32(177, 190, 212, 255);
-        }
-#endif
 
         // Bound to SelectList.OnSelected in Title.unity.
         public void _OnSelectListSelected(int index)
@@ -215,10 +211,6 @@ namespace Contra.UI
 
         private void OnDestroy()
         {
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            if (UIInput.Inst != null)
-                UIInput.Inst.OnSettings.RemoveListener(OpenPauseSettings);
-#endif
             if (MessageManager.Inst != null)
                 MessageManager.Inst.UnRegist("Title");
         }

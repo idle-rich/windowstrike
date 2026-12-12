@@ -70,9 +70,9 @@ Mac 阶段不得声称完成：
 - Windows 鼠标穿透、WinEvent hook、Raw Input 后台动作；
 - Windows DPI、显卡、锁屏、虚拟桌面和异常退出验收。
 
-截至 2026-08-29，当前 Mac 开发机已经完成真实窗口动态枚举、100ms 轮询、主显示器裁剪、前后层级遮挡裁剪、Retina 桌面点到 Unity 渲染像素映射、透明置顶覆盖层与默认鼠标穿透。透明守护会定期重申 `NSWindow` 和 Unity `CAMetalLayer` 的透明状态，避免异步重建背景层时整局停留在黑色背景。运行时只读取窗口 ID、进程 ID、层级、透明度和矩形；不读取标题、文本、截图或文件内容。普通桌面点击、按钮操作以及窗口拖动/缩放均保持战斗运行；获得 macOS Accessibility 授权后，只有其他应用中获得焦点的控件被标识为可编辑文本控件时，才自动暂停全局游戏时间和音效、隐藏全部游戏 Renderer、Canvas 与 IMGUI 面板，并只保留右侧小型 `CONTINUE [ESC]` 控件。该判断只读取控件 role/subrole 和属性是否可写，不读取用户输入或控件文本。无论是否授权，用户都可以在任意应用中按 `Esc` 手动进入或退出相同的暂停状态。模式选择页不阻断开局，用户可按 `O` 或点击 `AUTO PAUSE SETTINGS` 主动申请权限。开发构建对嵌套 Unity 代码重新签名，并为外层应用写入稳定的本地 designated requirement；从旧临时签名升级时需将辅助功能中的 WindowStrike 开关关闭再打开一次，后续同一开发身份重打包可继续匹配。点击继续控件、再次按 `Esc` 或在任意应用中按 `Control+Option+R` 会恢复完整画面、运行状态与键盘焦点。桌面战场默认保留 Dock 图标，以便用 Cmd+Tab 切回游戏；前台按 `F10` 可退出。输入适配器只读取 `W/A/S/D/J/K` 六个动作键、`Esc` 和这一恢复组合键，不记录键历史或文本；`J/K` 使用焦点内按下事件兜底，死亡/结算弹窗会暂时关闭穿透并将焦点交还游戏。
+截至 2026-08-29，当前 Mac 开发机已经完成真实窗口动态枚举、100ms 轮询、主显示器裁剪、前后层级遮挡裁剪、Retina 桌面点到 Unity 渲染像素映射、透明置顶覆盖层与默认鼠标穿透。透明守护会定期重申 `NSWindow` 和 Unity `CAMetalLayer` 的透明状态，避免异步重建背景层时整局停留在黑色背景。运行时只读取窗口 ID、进程 ID、层级、透明度和矩形；不读取标题、文本、截图或文件内容。战斗中切换应用或点击其他窗口导致失焦，暂停全局游戏时间和音频，隐藏 Renderer、Canvas 与玩法 IMGUI，只保留右侧 `CONTINUE GAME`。左键按住时等到松手再判断：若对应窗口移位或缩放，战斗保持运行并请求切回游戏；否则失焦就暂停。无需辅助功能权限，不检查输入框元数据。点击继续控件、再次按 `Esc` 或在任意应用中按 `Control+Option+R` 会恢复完整画面、运行状态与键盘焦点。桌面战场默认保留 Dock 图标，以便用 Cmd+Tab 切回游戏；前台按 `F10` 可退出。输入适配器只读取 `W/A/S/D/J/K` 六个动作键、`Esc` 和这一恢复组合键，不记录键历史或文本；`J/K` 使用焦点内按下事件兜底，死亡/结算弹窗会暂时关闭穿透并将焦点交还游戏。
 
-Windows 端现已实现 `EnumWindows` + DWM frame bounds、cloaked/最小化/样式过滤、7 类 WinEvent 标脏与 1 秒全量校正、Unity HWND 透明置顶和鼠标穿透、六动作键后台状态、普通桌面操作与拖动期间继续战斗、检测到系统文本 caret 或标准编辑控件后暂停隐藏、右侧恢复控件与 `Control+Alt+R`。macOS 与 Windows 共用同一个画面隐藏服务和 Overlay 抽象。Unity Windows Mono Build Support 已安装，`StandaloneWindows64` Development Build 交叉构建成功；Windows 11 浏览器自绘输入框等场景仍以真机验收为准。
+Windows 端现已实现 `EnumWindows` + DWM frame bounds、cloaked/最小化/样式过滤、7 类 WinEvent 标脏与 1 秒全量校正、Unity HWND 透明置顶和鼠标穿透、六动作键后台状态、窗口拖动或缩放期间继续战斗、其他失焦场景暂停隐藏、右侧恢复控件与 `Control+Alt+R`。macOS 与 Windows 共用同一个画面隐藏服务和 Overlay 抽象。Unity Windows Mono Build Support 已安装，`StandaloneWindows64` Development Build 交叉构建成功；新版 Windows 11 窗口拖动、失焦和恢复行为仍待真机验收。
 
 领域代码不得使用条件编译隐藏行为差异。平台差异只能存在于 `IDesktopWindowSource`、`IOverlayHost` 和 `IBackgroundInput` 的实现中。
 

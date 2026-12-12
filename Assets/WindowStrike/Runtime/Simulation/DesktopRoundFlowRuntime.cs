@@ -1,9 +1,13 @@
-using System;
-using System.Reflection;
 using Mirror;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
 using WindowStrike.Gameplay;
 using WindowStrike.RuntimeDesktop;
+
+#if UNITY_EDITOR
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("WindowStrike.Tests.Runtime")]
+#endif
 
 namespace WindowStrike.Simulation
 {
@@ -13,265 +17,141 @@ namespace WindowStrike.Simulation
     /// </summary>
     public sealed class DesktopRoundFlowRuntime : MonoBehaviour
     {
-        private MonoBehaviour _player;
-        private PropertyInfo _isDeadProperty;
-        private PropertyInfo _lifeCountProperty;
-        private MethodInfo _restartAttemptMethod;
-        private MonoBehaviour _gameManager;
-        private PropertyInfo _gameEndProperty;
-        private MethodInfo _requestReplayMethod;
-        private bool _showDeathDialog;
-        private bool _showSuccessDialog;
-        private bool _interactionRequired;
+        private GameSessionState _state;
+        private DesktopShortcut _enter, _keypadEnter, _retry;
+        private bool IsDefeat => _state == GameSessionState.Defeat;
+        private bool HasDialog => IsDefeat || _state == GameSessionState.Victory;
+
+        public static Sprite MenuCursor { get; set; }
+
+        private DesktopStatusStrip _status;
+        private DesktopBossFlowRuntime _boss;
+        private DesktopRuntime _desktop;
+        private SimulatedDesktopRuntime _simulator;
         private DesktopOverlayWindowRuntimeBase _overlay;
-        private readonly DesktopResumeControl _primary = new DesktopResumeControl();
-        private readonly DesktopResumeControl _exit = new DesktopResumeControl();
-        private GUIStyle _heading;
-        private GUIStyle _description;
+
+        public void BindHud(Canvas canvas, GameObject[] icons, Image result, Text heading)
+        {
+            _status = new DesktopStatusStrip(canvas, icons, result, heading, MenuCursor,
+                () => TryActivatePrimaryAction(), Exit);
+            if (heading.font != null && !heading.font.dynamic && heading.font.material != null
+                && heading.font.material.mainTexture != null)
+                DesktopResumeControl.Paint = _status.PaintResume;
+        }
+
+        private void OnDestroy()
+        {
+            if (DesktopResumeControl.Paint?.Target == _status)
+                DesktopResumeControl.Paint = null;
+        }
+
+        private void Start()
+        {
+            _boss = GetComponent<DesktopBossFlowRuntime>();
+            _desktop = FindObjectOfType<DesktopRuntime>();
+        }
+
+        internal void RefreshHud()
+        {
+            _state = DesktopKeyboardControlModeRuntimeBase.BlocksDialogInput
+                ? GameSessionState.WaitingForPlayer
+                : DesktopGameplaySession.State;
+            UpdateOverlayInteraction();
+
+            _status?.Present(_state, DesktopGameplaySession.Player,
+                _boss != null ? _boss.RemainingSeconds : 0);
+        }
 
         private void Update()
         {
-            if (DesktopKeyboardControlModeRuntimeBase.BlocksDialogInput)
+            var wasDialog = HasDialog;
+            RefreshHud();
+            if (!HasDialog) return;
+
+            var enter = _enter.Pressed(Key.Enter) | _keypadEnter.Pressed(Key.NumpadEnter);
+            var keyboard = Keyboard.current;
+            var retry = IsDefeat && _retry.Pressed(Key.R)
+                && !DesktopKeyboardControlModeRuntimeBase.BlocksRetryShortcut
+                && keyboard?.ctrlKey.isPressed != true && keyboard?.altKey.isPressed != true;
+            if (retry)
+                TryActivatePrimaryAction();
+            else if (enter || (wasDialog && Application.isFocused && keyboard?.jKey.wasPressedThisFrame == true))
             {
-                // The pause control is the only clickable region until resume.
-                ReleaseInteraction();
-                return;
-            }
-
-            if (_player == null)
-            {
-                FindPlayer();
-            }
-
-            if (_gameManager == null)
-            {
-                FindGameManager();
-            }
-
-            if (_player == null || _isDeadProperty == null)
-            {
-                return;
-            }
-
-            try
-            {
-                var isDead = (bool)_isDeadProperty.GetValue(_player, null);
-                var reserveLives = (int)_lifeCountProperty.GetValue(_player, null);
-                _showDeathDialog = isDead
-                    && WindowStrikeRunSettings.CurrentRules.IsGameOver(reserveLives);
-                _showSuccessDialog = !isDead
-                    && _gameManager != null
-                    && _gameEndProperty != null
-                    && (bool)_gameEndProperty.GetValue(_gameManager, null);
-
-                UpdateOverlayInteraction();
-
-                if (_showDeathDialog && Input.GetKeyDown(KeyCode.R))
-                {
-                    Retry();
-                }
-            }
-            catch (TargetException)
-            {
-                _player = null;
-                _isDeadProperty = null;
-                _lifeCountProperty = null;
-                _restartAttemptMethod = null;
-                _showDeathDialog = false;
-                _showSuccessDialog = false;
-                UpdateOverlayInteraction();
-            }
-        }
-
-        private void FindGameManager()
-        {
-            var behaviours = FindObjectsOfType<MonoBehaviour>();
-            for (var index = 0; index < behaviours.Length; index++)
-            {
-                var type = behaviours[index].GetType();
-                if (!string.Equals(type.FullName, "Contra.GameManager", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                _gameEndProperty = type.GetProperty(
-                    "GameEnd",
-                    BindingFlags.Instance | BindingFlags.Public);
-                _requestReplayMethod = type.GetMethod(
-                    "RequestWindowStrikeReplay",
-                    BindingFlags.Instance | BindingFlags.Public);
-                if (_gameEndProperty != null && _requestReplayMethod != null)
-                {
-                    _gameManager = behaviours[index];
-                    return;
-                }
-            }
-        }
-
-        private void FindPlayer()
-        {
-            var behaviours = FindObjectsOfType<MonoBehaviour>();
-            for (var index = 0; index < behaviours.Length; index++)
-            {
-                var type = behaviours[index].GetType();
-                if (!string.Equals(type.FullName, "Contra.Player", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                _isDeadProperty = type.GetProperty(
-                    "IsDead",
-                    BindingFlags.Instance | BindingFlags.Public);
-                _lifeCountProperty = type.GetProperty(
-                    "LifeCount",
-                    BindingFlags.Instance | BindingFlags.Public);
-                _restartAttemptMethod = type.GetMethod(
-                    "RestartWindowStrikeAttempt",
-                    BindingFlags.Instance | BindingFlags.Public);
-                if (_isDeadProperty != null
-                    && _lifeCountProperty != null
-                    && _restartAttemptMethod != null)
-                {
-                    _player = behaviours[index];
-                    return;
-                }
-            }
-        }
-
-        private void OnGUI()
-        {
-            if (DesktopKeyboardControlModeRuntimeBase.BlocksDialogInput
-                || (!_showDeathDialog && !_showSuccessDialog))
-            {
-                return;
-            }
-
-            var safe = DesktopResumeControl.SafeArea(Screen.width, Screen.height);
-            var scale = Mathf.Min(
-                Mathf.Clamp(safe.height / 1080f, 1f, 2f),
-                Mathf.Min(safe.width / 392f, safe.height / 188f));
-            if (scale <= 0f)
-            {
-                return;
-            }
-
-            var panel = new Rect(safe.center.x - 180f * scale, safe.center.y - 78f * scale,
-                360f * scale, 156f * scale);
-            var previous = GUI.color;
-            GUI.color = new Color32(7, 9, 15, 250);
-            GUI.DrawTexture(panel, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            var heading = _showDeathDialog ? "MISSION FAILED" : "MISSION COMPLETE";
-            var details = _showDeathDialog
-                ? WindowStrikeRunSettings.CurrentRules.DisplayName + " MODE   /   No lives left"
-                : "Desktop cleared. Ready for another round?";
-            _heading ??= new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontStyle = FontStyle.Bold,
-                normal = { textColor = new Color32(255, 218, 92, 255) }
-            };
-            _description ??= new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                normal = { textColor = new Color32(177, 190, 212, 255) }
-            };
-            _heading.fontSize = Mathf.Max(1, Mathf.RoundToInt(22f * scale));
-            _description.fontSize = Mathf.Max(1, Mathf.RoundToInt(14f * scale));
-            GUI.Label(new Rect(panel.x, panel.y + 14f * scale, panel.width, 32f * scale),
-                heading, _heading);
-            GUI.Label(new Rect(panel.x, panel.y + 46f * scale, panel.width, 28f * scale),
-                details, _description);
-            GUI.color = previous;
-
-            if (_primary.Draw(
-                new Rect(panel.x + 20f * scale, panel.y + 88f * scale, 188f * scale, 48f * scale),
-                _showDeathDialog ? "RETRY   [R]" : "PLAY AGAIN"))
-            {
-                if (_showDeathDialog)
-                {
-                    Retry();
-                }
+                if (_status?.ExitSelected == true)
+                    Exit();
                 else
-                {
-                    PlayAgain();
-                }
+                    TryActivatePrimaryAction();
             }
+        }
 
-            if (_exit.Draw(
-                new Rect(panel.x + 220f * scale, panel.y + 88f * scale, 120f * scale, 48f * scale),
-                "EXIT"))
-            {
+        private void Exit()
+        {
+            if (HasDialog && !DesktopKeyboardControlModeRuntimeBase.BlocksDialogInput
+                && _state == DesktopGameplaySession.State)
                 Application.Quit();
-            }
         }
 
-        private void PlayAgain()
+        public bool TryActivatePrimaryAction()
         {
-            if (_gameManager == null || _requestReplayMethod == null)
+            if (!HasDialog || DesktopKeyboardControlModeRuntimeBase.BlocksDialogInput
+                || _state != DesktopGameplaySession.State)
             {
-                return;
+                return false;
             }
 
-            _showSuccessDialog = false;
-            UpdateOverlayInteraction();
-            _requestReplayMethod.Invoke(_gameManager, null);
-        }
-
-        private void Retry()
-        {
-            if (!NetworkServer.active || _player == null || _restartAttemptMethod == null)
+            if (_state == GameSessionState.Victory)
             {
-                return;
+                HideDialogs();
+                DesktopGameplaySession.Current.RequestWindowStrikeReplay();
+                return true;
             }
 
-            GetComponent<DesktopEnemySpawnerRuntime>()?.ResetRound();
-            GetComponent<DesktopFixedEnemyDeploymentRuntime>()?.ResetRound();
-            GetComponent<DesktopFlyingAmmoBoxRuntime>()?.ResetRound();
-            GetComponent<DesktopBossFlowRuntime>()?.ResetRound();
-            _restartAttemptMethod.Invoke(_player, null);
-            _showDeathDialog = false;
-            UpdateOverlayInteraction();
+            if (!NetworkServer.active)
+            {
+                return false;
+            }
+
+            var player = DesktopGameplaySession.Player;
+
+            foreach (var participant in GetComponents<IDesktopRoundReset>())
+            {
+                participant.ResetRound();
+            }
+
+            player.RestartWindowStrikeAttempt();
+            HideDialogs();
             Debug.Log("WindowStrike Retry completed.");
+            return true;
         }
 
         private void UpdateOverlayInteraction()
         {
-            var shouldRequireInteraction = _showDeathDialog || _showSuccessDialog;
-            if (shouldRequireInteraction == _interactionRequired)
-            {
+            if (_desktop == null)
                 return;
-            }
-
-            if (_overlay == null)
+            if (HasDialog)
             {
-                _overlay = FindObjectOfType<DesktopOverlayWindowRuntimeBase>();
+                if (_overlay == null)
+                    _desktop.TryGetComponent(out _overlay);
+                if (_simulator == null && _desktop.SourceMode == DesktopWindowSourceMode.Simulated)
+                    _desktop.TryGetComponent(out _simulator);
             }
 
-            if (_overlay == null)
-            {
-                return;
-            }
-
-            _interactionRequired = shouldRequireInteraction;
-            _overlay.SetInteractionRequired(shouldRequireInteraction);
+            if (_simulator != null)
+                _simulator.InteractionBlocked = HasDialog;
+            if (_overlay != null)
+                _overlay.SetInteractionRequired(HasDialog);
         }
 
         private void OnDisable()
         {
-            ReleaseInteraction();
+            HideDialogs();
         }
 
-        private void ReleaseInteraction()
+        private void HideDialogs()
         {
-            if (_interactionRequired)
-            {
-                _interactionRequired = false;
-                if (_overlay != null)
-                {
-                    _overlay.SetInteractionRequired(false);
-                }
-            }
+            _state = GameSessionState.WaitingForPlayer;
+            _status?.Hide();
+            UpdateOverlayInteraction();
         }
     }
 }

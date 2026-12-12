@@ -2,33 +2,40 @@
 
 ### What does WindowStrike read from my desktop?
 
-Window IDs, process IDs, layer/alpha/bounds, window class name on Windows, and
-limited focus metadata. It does not read window titles, text, selections,
+Window IDs, process IDs, layer/alpha/bounds, window class name on Windows,
+whether the game is active, and pointer and click/drag state.
+It does not read window titles, text, selections,
 screenshots or file contents. See [PRIVACY.md](../PRIVACY.md).
 
 ### Does it need Accessibility or Screen Recording on macOS?
 
-Accessibility is optional and is used only to detect editable text focus. If you
-decline it, use `Esc` to pause manually. The metadata above does not require
-Screen Recording.
+No. The game checks whether it is still the active app. It does not need
+to identify the text field, so the same rule works for browsers and editors.
+Older Accessibility entries are not used.
 
-### Why does typing pause the game?
+### When does the desktop game pause?
 
-When Accessibility is granted and the focused control is editable, WindowStrike
-pauses and hides the game. This prevents action keys from leaking into text
-fields. Press `Esc` or use the CONTINUE control to resume.
+Switching to another app pauses and hides the game. A left click is resolved
+on release: moving or resizing the window keeps play running and requests
+keyboard control back. Selecting text inside a stationary window does not.
+If the system refuses to return focus, the game pauses instead.
 
-### Why doesn't a browser text field pause the game on Windows?
-
-Browser, Electron and some UWP editors use custom rendering and may not expose a
-Win32 caret or a standard edit class. This is a known limitation; use `Esc` to
-pause manually.
+Click **CONTINUE GAME** on the right or press `Esc`, `Control+Option+R`
+(macOS), or `Control+Alt+R` (Windows) to resume. Simply switching back to the
+app does not resume combat.
 
 ### Why does macOS say the app is from an unidentified developer?
 
-The macOS package is ad-hoc signed, not notarized. Use right-click → Open, or
-System Settings → Privacy & Security → Open Anyway. A Developer ID signature is a
-future release decision.
+Local builds default to ad-hoc signing. Certificate signing and Apple
+notarization are separate; the build workflow does not notarize packages.
+Only launch builds from sources that you trust.
+
+### Why can I hear the menu on macOS but not see the game?
+
+An older build could remember a 2 × 2 render surface after leaving full screen.
+Quit WindowStrike with Command-Q and launch the updated app. It checks the saved
+size on startup and restores a usable window without resetting other preferences.
+You can select a mode in the normal window; the game expands to the desktop itself.
 
 ### Why isn't my window becoming a platform?
 
@@ -36,6 +43,13 @@ The window must be a normal, visible, top-level window, at least 180×80, fully
 inside the primary display, and not a system surface, tool window, click-through
 window, minimized or DWM-cloaked window. Multi-monitor and cross-screen windows
 are out of scope.
+
+### How can I try the platforms without moving real windows?
+
+With the game focused, press F8, then P or **+ Add window**. Drag a title bar,
+resize the selected window with the toolbar, or click X to close it. Switching
+back and forth preserves this layout for the session. F9 changes click-through
+on the native desktop only; it cannot disable the simulator or result buttons.
 
 ### Can I use multiple monitors?
 

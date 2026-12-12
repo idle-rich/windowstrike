@@ -24,6 +24,10 @@ on:
       build_type:
         required: true
         type: string
+      sign_macos:
+        required: false
+        type: boolean
+        default: false
       runner:
         required: true
         type: string
@@ -96,9 +100,22 @@ jobs:
           restore-keys: |
             unity-2021.3.19f1-${{ inputs.cache }}-
 
+      - name: Check macOS signing identity
+        if: inputs.sign_macos && inputs.target == 'StandaloneOSX'
+        shell: bash
+        env:
+          SIGN_ID: ${{ vars.WINDOWSTRIKE_MAC_SIGN_IDENTITY }}
+        run: |
+          if [[ ! "$SIGN_ID" =~ ^[[:xdigit:]]{40}$ ]] || ! security find-identity -v -p codesigning | grep -iqF "$SIGN_ID"; then
+            echo "::error::Configure WINDOWSTRIKE_MAC_SIGN_IDENTITY and install its signing identity on the publisher's runner. See docs/building.md."
+            exit 1
+          fi
+
       - name: Build ${{ inputs.name }} player
         shell: bash
         env:
+          WINDOWSTRIKE_MAC_SIGN_IDENTITY: ${{ inputs.sign_macos && vars.WINDOWSTRIKE_MAC_SIGN_IDENTITY || '' }}
+          WINDOWSTRIKE_REQUIRE_MAC_SIGNING: ${{ inputs.sign_macos && '1' || '0' }}
           UNITY_EDITOR: ${{ vars.UNITY_EDITOR || '/Applications/Unity/Hub/Editor/2021.3.19f1/Unity.app/Contents/MacOS/Unity' }}
         run: |
           set +e

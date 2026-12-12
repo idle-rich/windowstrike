@@ -92,7 +92,7 @@ namespace Contra.AI
                 },
                 update: (x) =>
                 {
-                    if (GameManager.Inst.Started && Mathf.Abs(Player.ClosestAliveOne(transform.position).transform.position.x - transform.position.x) < 10)
+                    if (Time.timeScale > 0f && GameManager.Inst.Started && Mathf.Abs(Player.ClosestAliveOne(transform.position).transform.position.x - transform.position.x) < 10)
                         x.GotoState("Active");
                 },
                 exit: (x) =>
@@ -105,10 +105,13 @@ namespace Contra.AI
                 enter: (x) =>
                 {
                     _FSMC.Block();
-                    DOVirtual.DelayedCall(1.2f, () => _FSMC?.CancelBlock());
+                    DOVirtual.DelayedCall(1.2f, _FSMC.CancelBlock, false).SetLink(gameObject, LinkBehaviour.KillOnDisable);
                 },
                 update: (x) =>
                 {
+                    if (Time.timeScale == 0f)
+                        return;
+
                     Vector3 dir = Player.ClosestAliveOne(transform.position).transform.position - transform.position;
 
                     if (dir.x.Abs() > 10)
@@ -165,7 +168,9 @@ namespace Contra.AI
 
         private void OnDestroy()
         {
-            if (FSMManager.Inst != null)
+            // The persistent FSM manager may still be waiting on this actor's delay.
+            _FSMC?.CancelBlock();
+            if (_FSMC != null && FSMManager.Inst != null)
                 FSMManager.Inst.UnRegistFSMC(_FSMC);
         }
     }

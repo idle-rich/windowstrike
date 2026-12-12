@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using UnityEngine;
 using WindowStrike.Desktop;
 
 namespace WindowStrike.RuntimeDesktop
@@ -11,7 +12,7 @@ namespace WindowStrike.RuntimeDesktop
     /// NSWindow frames and CoreGraphics window bounds both use logical points,
     /// so desktop projection must never use that transient Unity value.
     /// </summary>
-    internal static class MacOsScreenGeometry
+    public static class MacOsScreenGeometry
     {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
         private const string ObjectiveCLibrary = "/usr/lib/libobjc.A.dylib";
@@ -25,6 +26,45 @@ namespace WindowStrike.RuntimeDesktop
             public double Height;
         }
 #endif
+
+        // Unity persists the last render size, including a collapsed 1pt (2px
+        // Retina) window. Discard both dimensions if either is unusable; scaling
+        // the broken aspect ratio would just produce another invisible window.
+        public static Vector2Int TitleSize(Vector2Int current, Vector2Int visiblePixels)
+        {
+            if (current.x < 480 || current.y < 300)
+                current = new Vector2Int(1920, 1080);
+
+            if (visiblePixels.x <= 0 || visiblePixels.y <= 0)
+                return current;
+
+            var ratio = Math.Min(1d, Math.Min(visiblePixels.x * 0.90 / current.x,
+                visiblePixels.y * 0.84 / current.y));
+            return new Vector2Int(Math.Max(1, (int)(current.x * ratio)),
+                Math.Max(1, (int)(current.y * ratio)));
+        }
+
+        public static void FitTitleWindow()
+        {
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            var screen = SendIntPtr(objc_getClass("NSScreen"), Selector("mainScreen"));
+            var available = Vector2Int.zero;
+            if (screen != IntPtr.Zero)
+            {
+                var visible = SendRect(screen, Selector("visibleFrame"));
+                var scale = SendDouble(screen, Selector("backingScaleFactor"));
+                available = new Vector2Int((int)(visible.Width * scale), (int)(visible.Height * scale));
+            }
+
+            var current = new Vector2Int(Screen.width, Screen.height);
+            var target = TitleSize(current, available);
+            if (target != current || Screen.fullScreen)
+            {
+                Debug.Log($"WindowStrike fitting title: {current} -> {target}.");
+                Screen.SetResolution(target.x, target.y, FullScreenMode.Windowed);
+            }
+#endif
+        }
 
         public static bool TryGetPrimaryScreenBounds(out PixelRect bounds)
         {
@@ -73,6 +113,9 @@ namespace WindowStrike.RuntimeDesktop
 
         [DllImport(ObjectiveCLibrary, EntryPoint = "objc_msgSend")]
         private static extern NativeRect SendRect(IntPtr receiver, IntPtr selector);
+
+        [DllImport(ObjectiveCLibrary, EntryPoint = "objc_msgSend")]
+        private static extern double SendDouble(IntPtr receiver, IntPtr selector);
 #endif
     }
 }

@@ -9,8 +9,14 @@ transparent host only. It has no level, floor, controller or game rules.
 
 With game focus: Esc pauses/resumes, F10 quits, F8 switches desktop source,
 F9 toggles native mouse pass-through. Use P in simulation to add a window.
-The default focus policy pauses on application focus loss. The resume control
-returns focus. Launch with `-windowstrike-simulated` to start in simulation.
+
+During native click-through play, move or resize windows without pausing.
+When you release the window, keyboard control returns. Other focus loss
+pauses and hides the game, including when you switch apps. Switching back
+does not resume. Click the right-side button, press Esc or use Ctrl+Option+R
+(macOS) / Ctrl+Alt+R (Windows) to continue. No Accessibility access is needed.
+
+Launch with `-windowstrike-simulated` to start in simulation.
 
 ## Development
 

@@ -40,6 +40,10 @@ namespace WindowStrike.Gameplay
 
         public bool HasUnlimitedLives { get; }
 
+        // A life is debited at death, before the next character becomes controllable.
+        public int RemainingLives(int reserveLives) => HasUnlimitedLives ? 0
+            : System.Math.Max(0, reserveLives + 1);
+
         public int ApplyLifeLoss(int reserveLives)
         {
             return HasUnlimitedLives ? reserveLives : reserveLives - 1;
@@ -48,6 +52,16 @@ namespace WindowStrike.Gameplay
         public bool IsGameOver(int reserveLives)
         {
             return !HasUnlimitedLives && reserveLives < 0;
+        }
+
+        public GameSessionState ResolveState(bool isDead, int reserveLives, bool gameEnd, bool canControl)
+        {
+            // A dead player loses control but can still be waiting to respawn or retry.
+            if (isDead)
+                return IsGameOver(reserveLives) ? GameSessionState.Defeat : GameSessionState.Respawning;
+            if (gameEnd)
+                return GameSessionState.Victory;
+            return canControl ? GameSessionState.Playing : GameSessionState.WaitingForPlayer;
         }
 
         public static WindowStrikeModeRules For(WindowStrikeGameMode mode)

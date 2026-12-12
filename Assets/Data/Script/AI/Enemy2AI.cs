@@ -36,7 +36,7 @@ namespace Contra.AI
 
         private void Update()
         {
-            if (!NetworkServer.active)
+            if (!NetworkServer.active || Time.timeScale == 0f)
                 return;
 
             if (!_IsVisible || _IsDying)
@@ -55,13 +55,12 @@ namespace Contra.AI
                     firepos.y = 2;
                 firepos += transform.position;
 
-                Bullet.Spawn("Enemy", firepos, dir);
-                DOVirtual.DelayedCall(0.5f, () => Bullet.Spawn("Enemy", firepos, dir)).SetLink(gameObject);
-                DOVirtual.DelayedCall(1.0f, () =>
-                {
-                    Bullet.Spawn("Enemy", firepos, dir);
-                    DOVirtual.DelayedCall(3, () => _IsInCD = false);
-                }).SetLink(gameObject);
+                void Shoot() => Bullet.Spawn("Enemy", firepos, dir);
+                Shoot();
+                DOTween.Sequence().SetUpdate(false).SetId(this).SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                    .AppendInterval(0.5f).AppendCallback(Shoot)
+                    .AppendInterval(0.5f).AppendCallback(Shoot)
+                    .AppendInterval(3f).OnComplete(() => _IsInCD = false);
                 _IsInCD = true;
             }
             else
@@ -111,6 +110,7 @@ namespace Contra.AI
             if (NetworkServer.active && collision.gameObject.layer == LayerMask.NameToLayer("PlayerBullet"))
             {
                 _IsDying = true;
+                DOTween.Kill(this);
                 _Cldr2D.enabled = false;
                 _Rgd2D.velocity = Vector2.up * 6;
                 _Rgd2D.gravityScale = 1;

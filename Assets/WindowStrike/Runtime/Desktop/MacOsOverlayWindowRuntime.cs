@@ -22,7 +22,7 @@ namespace WindowStrike.RuntimeDesktop
         private const long AccessoryActivationPolicy = 1;
         private const long RegularActivationPolicy = 0;
         private const float TransparencyRefreshIntervalSeconds = 1f;
-        private const float FullScreenExitTimeoutSeconds = 3f;
+        private const float FullScreenSettleSeconds = 0.65f;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct NativeRect
@@ -50,11 +50,8 @@ namespace WindowStrike.RuntimeDesktop
         private bool _originalIgnoresMouseEvents;
         private ulong _originalStyleMask;
         private float _nextTransparencyRefreshAt;
+        private bool _quitting;
 #endif
-        private bool _clickThrough = true;
-        private bool _pointerRegionInteractive;
-
-        public bool ClickThrough => _clickThrough;
 
         public override bool IsReady => _window != IntPtr.Zero;
 
@@ -64,33 +61,62 @@ namespace WindowStrike.RuntimeDesktop
         private IEnumerator Start()
         {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            // macOS can restore the last window state before Unity applies the
-            // Player setting. Explicitly leave native full screen, then wait
-            // for AppKit to finish the transition before changing NSWindow.
-            Screen.fullScreenMode = FullScreenMode.Windowed;
-            Screen.fullScreen = false;
-            yield return null;
-            yield return new WaitForEndOfFrame();
+            // AppKit clears the full-screen bit before its Space animation
+            // finishes. Changing style during that animation can collapse the
+            // Unity surface to 0x0. Do not resize a temporary transition window.
+            var leavingFullScreen = Screen.fullScreen || IsFullScreen(LocateOverlayWindow());
+            if (leavingFullScreen)
+                Screen.fullScreenMode = FullScreenMode.Windowed;
 
-            var exitDeadline = Time.realtimeSinceStartup
-                + FullScreenExitTimeoutSeconds;
-            while (Time.realtimeSinceStartup < exitDeadline)
+            var previous = IntPtr.Zero;
+            var previousSize = Vector2Int.zero;
+            var stableSince = 0f;
+            var requestedRepair = false;
+            while (!_quitting)
             {
+                yield return null;
                 var candidate = LocateOverlayWindow();
-                if (candidate != IntPtr.Zero
-                    && (SendUInt64(candidate, Selector("styleMask"))
-                        & FullScreenWindowStyle) == 0)
+                var size = new Vector2Int(Screen.width, Screen.height);
+                if (Screen.fullScreen || IsFullScreen(candidate))
                 {
-                    // Give Unity one more completed frame to resize the Metal
-                    // backing surface after AppKit leaves native full screen.
-                    yield return new WaitForEndOfFrame();
-                    break;
+                    leavingFullScreen = true;
+                    previous = IntPtr.Zero;
+                    continue;
                 }
 
-                yield return null;
-            }
+                if (candidate == IntPtr.Zero || !SendBool(candidate, Selector("isVisible"))
+                    || SendBool(candidate, Selector("inLiveResize")))
+                {
+                    previous = IntPtr.Zero;
+                    continue;
+                }
 
-            ConfigureOverlayWindow();
+                var content = SendIntPtr(candidate, Selector("contentView"));
+                var bounds = content == IntPtr.Zero ? default : SendRect(content, Selector("bounds"));
+                if (size.x < 480 || size.y < 300 || bounds.Width < 100 || bounds.Height < 100)
+                {
+                    previous = IntPtr.Zero;
+                    if (!requestedRepair && (size.x < 480 || size.y < 300))
+                    {
+                        requestedRepair = true;
+                        MacOsScreenGeometry.FitTitleWindow();
+                    }
+                    continue;
+                }
+
+                if (candidate != previous || size != previousSize)
+                {
+                    previous = candidate;
+                    previousSize = size;
+                    stableSince = Time.realtimeSinceStartup;
+                    continue;
+                }
+                if (leavingFullScreen && Time.realtimeSinceStartup - stableSince < FullScreenSettleSeconds)
+                    continue;
+
+                ConfigureOverlayWindow(candidate);
+                yield break;
+            }
 #else
             yield break;
 #endif
@@ -107,51 +133,19 @@ namespace WindowStrike.RuntimeDesktop
                     + TransparencyRefreshIntervalSeconds;
             }
 
-            if (!RegionOnly && Input.GetKeyDown(KeyCode.F9))
-            {
-                SetClickThrough(!_clickThrough);
-            }
+            CheckPassthroughShortcut();
 #endif
         }
 
-        /// <summary>
-        /// Dialogs accept clicks even when another app owns keyboard focus.
-        /// </summary>
-        public override void SetInteractionRequired(bool required)
+        protected override void FocusInteractiveWindow()
         {
-            SetClickThrough(!required);
-        }
-
-        public void SetClickThrough(bool clickThrough)
-        {
-            _clickThrough = clickThrough;
-            ApplyMousePassthrough();
-            if (!clickThrough)
-            {
-                ClaimKeyboard();
-            }
-        }
-
-        /// <summary>
-        /// Makes only the Unity-drawn resume control clickable. The caller
-        /// enables this while the global pointer is over the control and turns
-        /// it off immediately after the pointer leaves.
-        /// </summary>
-        public override void SetPointerRegionInteractive(bool interactive)
-        {
-            if (_pointerRegionInteractive == interactive)
-            {
-                return;
-            }
-
-            _pointerRegionInteractive = interactive;
-            ApplyMousePassthrough();
+            ClaimKeyboard();
         }
 
         public override void ResumeKeyboardControl()
         {
-            _pointerRegionInteractive = false;
-            // Only a user-requested resume may bring an inactive app forward.
+            SetPointerRegionInteractive(false);
+            // Called on explicit resume or when a window move/resize finishes.
             if (!IsReady)
             {
                 return;
@@ -164,6 +158,16 @@ namespace WindowStrike.RuntimeDesktop
 
             SendVoidIntPtr(_window, Selector("makeKeyAndOrderFront:"), IntPtr.Zero);
             ApplyMousePassthrough();
+        }
+
+        internal static Vector2Int PointerPosition()
+        {
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            var point = SendPoint(objc_getClass("NSEvent"), Selector("mouseLocation"));
+            if (MacOsScreenGeometry.TryGetPrimaryScreenBounds(out var screen))
+                return new Vector2Int((int)point.X, screen.Height - (int)point.Y);
+#endif
+            return default;
         }
 
         public override bool IsGlobalPointerInside(Rect unityTopLeftRect)
@@ -193,15 +197,11 @@ namespace WindowStrike.RuntimeDesktop
         }
 
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-        private void ConfigureOverlayWindow()
-        {
-            var candidate = LocateOverlayWindow();
-            if (candidate == IntPtr.Zero)
-            {
-                Debug.LogWarning("Could not locate Unity's macOS NSWindow for overlay mode.");
-                return;
-            }
+        private static bool IsFullScreen(IntPtr window) =>
+            window != IntPtr.Zero && (SendUInt64(window, Selector("styleMask")) & FullScreenWindowStyle) != 0;
 
+        private void ConfigureOverlayWindow(IntPtr candidate)
+        {
             // Keep the instance valid until its original class is restored, even
             // if Unity closes the window before disposing this component.
             _window = SendIntPtr(candidate, Selector("retain"));
@@ -209,30 +209,13 @@ namespace WindowStrike.RuntimeDesktop
             ApplyActivationPolicy();
 
             var styleMask = SendUInt64(_window, Selector("styleMask"));
-            if ((styleMask & FullScreenWindowStyle) == 0)
+            _originalStyleMask = styleMask;
+            SendVoidUInt64(_window, Selector("setStyleMask:"), BorderlessWindowStyle);
+            if (!TryEnableKeyWindow())
             {
-                _originalStyleMask = styleMask;
-                SendVoidUInt64(
-                    _window,
-                    Selector("setStyleMask:"),
-                    BorderlessWindowStyle);
-                if (!TryEnableKeyWindow())
-                {
-                    SendVoidUInt64(_window, Selector("setStyleMask:"), styleMask);
-                    Debug.LogWarning(
-                        "Could not enable keyboard focus on the borderless overlay. " +
-                        "Restored the player's original window style.");
-                }
-            }
-            else
-            {
-                // Clearing NSWindowStyleMaskFullScreen outside AppKit's own
-                // transition throws NSGenericException and crashes the app.
-                // Keep the restored style for this launch instead of taking
-                // down the entire game; the next launch starts windowed.
-                Debug.LogWarning(
-                    "Unity's macOS window is still leaving native full screen; " +
-                    "preserving its style mask to avoid an AppKit crash.");
+                SendVoidUInt64(_window, Selector("setStyleMask:"), styleMask);
+                Debug.LogWarning("Could not enable keyboard focus on the borderless overlay. " +
+                    "Restored the player's original window style.");
             }
 
             SendVoidInt64(_window, Selector("setLevel:"), FloatingWindowLevel);
@@ -280,7 +263,7 @@ namespace WindowStrike.RuntimeDesktop
             Debug.Log(
                 $"WindowStrike macOS overlay configured in logical points: " +
                 $"{width}x{height}; Unity render surface: " +
-                $"{Screen.width}x{Screen.height}; click-through={_clickThrough}.");
+                $"{Screen.width}x{Screen.height}; click-through={ClickThrough}.");
         }
 
         private IntPtr LocateOverlayWindow()
@@ -295,19 +278,7 @@ namespace WindowStrike.RuntimeDesktop
                 candidate = SendIntPtr(_application, Selector("keyWindow"));
             }
 
-            if (candidate == IntPtr.Zero)
-            {
-                var windows = SendIntPtr(_application, Selector("windows"));
-                if (windows != IntPtr.Zero
-                    && SendUInt64(windows, Selector("count")) > 0)
-                {
-                    candidate = SendIntPtrUInt64(
-                        windows,
-                        Selector("objectAtIndex:"),
-                        0);
-                }
-            }
-
+            // windows[0] may be a menu bar or helper panel during a Space change.
             return candidate;
         }
 #endif
@@ -414,7 +385,7 @@ namespace WindowStrike.RuntimeDesktop
                 SendVoidBool(
                     _window,
                     Selector("setIgnoresMouseEvents:"),
-                    (_clickThrough || RegionOnly) && !_pointerRegionInteractive);
+                    ClickThrough);
             }
         }
 
@@ -553,18 +524,24 @@ namespace WindowStrike.RuntimeDesktop
         }
 #endif
 
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        private void OnApplicationQuit() => _quitting = true;
+#endif
+
         private void OnDestroy()
         {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
             if (_window != IntPtr.Zero)
             {
-                SendVoidBool(
-                    _window, Selector("setIgnoresMouseEvents:"), _originalIgnoresMouseEvents);
-                if (_originalStyleMask != BorderlessWindowStyle
-                    && SendBool(_window, Selector("isVisible"))
-                    && SendUInt64(_window, Selector("styleMask")) == BorderlessWindowStyle)
+                // During application shutdown Unity has already torn down the
+                // Metal surface. Changing styleMask calls displayIfNeeded and
+                // can crash in AppKit. Only restore UI on a live detach.
+                if (!_quitting && SendBool(_window, Selector("isVisible")))
                 {
-                    SendVoidUInt64(_window, Selector("setStyleMask:"), _originalStyleMask);
+                    SendVoidBool(_window, Selector("setIgnoresMouseEvents:"), _originalIgnoresMouseEvents);
+                    if (_originalStyleMask != BorderlessWindowStyle
+                        && SendUInt64(_window, Selector("styleMask")) == BorderlessWindowStyle)
+                        SendVoidUInt64(_window, Selector("setStyleMask:"), _originalStyleMask);
                 }
 
                 // Preserve any newer subclass installed by Unity or AppKit.
@@ -578,7 +555,7 @@ namespace WindowStrike.RuntimeDesktop
                 _window = IntPtr.Zero;
             }
 
-            if (_application != IntPtr.Zero && _hasOriginalActivationPolicy)
+            if (!_quitting && _application != IntPtr.Zero && _hasOriginalActivationPolicy)
             {
                 SendBoolInt64(
                     _application,

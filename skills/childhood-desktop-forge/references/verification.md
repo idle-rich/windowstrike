@@ -21,11 +21,16 @@ trace plus adjacent cases.
 4. **Native.** Confirm the real window source is active and run both desktop
    checks below on each requested OS. From a fresh launch, use an actual
    bound input and observe the intended state change. Test a tap, hold,
-   release and a legal combination. Click away,
-   type in another app, drag a window, return and repeat the action after a
-   delay. Check manual pause, focus loss while paused, resume without held-key
-   leakage, retry and exit from both play and pause. Confirm other apps remain
-   usable outside the intended control.
+   release and a legal combination. Check the following with pass-through on:
+   - Move and resize a real window. Play continues and keyboard control returns
+     on release. Clicking without losing focus must not pause.
+   - Transfer focus by clicking a blank area, clicking a text field, selecting
+     text or switching apps. Each must freeze play and audio and leave only
+     the right-side resume control. Other apps must remain usable.
+   - Switch back without resuming. Verify the game stays hidden. Resume
+     separately by button, Esc and the platform shortcut. Confirm prior state
+     returns without held actions or retry. Repeat after manual Esc pause,
+     a layout edit while paused and a second focus change. Test retry and exit.
 5. **Handoff.** Check text and hit targets against the UI guide. Run a complete
    attempt and a second start. Report failed or unavailable checks explicitly.
    A process ID, a bot or passing tests alone cannot verify human input.

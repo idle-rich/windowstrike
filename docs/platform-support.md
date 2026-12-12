@@ -4,7 +4,7 @@
 
 | Platform | Status | Notes |
 | --- | --- | --- |
-| macOS (current Space, primary display) | Validated in development | Transparent overlay, window top-edge platforms, action input, optional text-focus pause |
+| macOS (current Space, primary display) | Validated in development | Transparent overlay, window top-edge platforms, action input, pause on focus loss |
 | Windows 11 x64 | Built, **not validated on real hardware** | Transparency, DPI, focus, stability and full acceptance still pending |
 | Windows 10 | Not targeted | No guarantee |
 | Linux | Not supported | No desktop adapter |
@@ -24,10 +24,8 @@ contents; see [PRIVACY.md](../PRIVACY.md).
 - **Windows 11 validation is incomplete.** Treat the Windows build as a preview.
 - **macOS builds are ad-hoc signed, not notarized.** Gatekeeper may require
   right-click → Open or System Settings → Privacy & Security.
-- **Text-input detection is best-effort.** Browser and Electron editors may not
-  expose a Win32 caret; use `Esc` to pause manually.
-- **Accessibility is optional on macOS.** If permission is denied, manual pause
-  still works.
+- **Focus.** Moving or resizing another window requests keyboard focus back on
+  release. If the OS refuses, gameplay pauses. No Accessibility setup is needed.
 - **Multi-monitor and cross-screen windows are out of scope.**
 - **Third-party assets are not cleared for public release.** See
   [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).

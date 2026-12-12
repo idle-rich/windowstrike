@@ -40,16 +40,15 @@ fallback. A camera check cannot detect an opaque UI panel or verify OS compositi
    `ChildhoodForge.DesktopRectMapper.ToWorldRect(desktop, camera, bounds)`.
    Recalculate on window revisions, removal and render/coordinate-space changes.
    Read only geometry and visibility. Leave other apps' contents and windows alone.
-3. In `Update`, use `ChildhoodForge.OverlayKeyboardFocus.Instance`. Gate
-   presentation and game simulation with `IsPaused`. Sample each bound key
-   every active frame with `DesktopActionInput.Held(KeyCode)` or `Pressed(KeyCode)`.
-   Buffer edges for physics ticks. Focused common bindings have native fallback.
-   Document the actual bindings and reserve the host shortcuts shown in the
-   generated README. The default pauses on focus loss. If simulation must
-   continue during layout edits, set `PauseOnFocusLoss=false` and define a safe
-   no-input state. Otherwise reconcile geometry before accepting the next action
-   after resume. Never let a focus change silently discard a layout edit.
-   The host owns pause and quit. Localize `ResumeLabel`, `RefocusLabel` and `ResumeFont`.
+3. Let `ChildhoodForge.OverlayKeyboardFocus.Instance` own pause and quit.
+   Gate game input, simulation, unscaled timers, custom `OnGUI` and spawning
+   on `IsPaused`. The host freezes time and audio, hides active renderers and
+   canvases and restores their prior state. Do not add a separate focus callback.
+   Keep processing window changes during drags; reconcile layout changes made
+   while paused before the next action. Sample each binding in active `Update`
+   with `DesktopActionInput.Held(KeyCode)` or `Pressed(KeyCode)`. Buffer edges
+   for physics ticks and clear pending actions on interruption. Reserve the
+   generated README's shortcuts. Localize `ResumeLabel` and `ResumeFont`.
 4. Launch the generated project's tests and build using its README. Rebuild
    the scene after entry or builder changes. The builder **replaces** the
    generated scene, so preserve manual edits before using it. Keep the scene

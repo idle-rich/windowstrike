@@ -8,8 +8,14 @@ namespace WindowStrike.RuntimeDesktop
         public static bool UseTopEdges => $top;
         public static bool UsesColliders => $colliders;
         public static int StandingHeightPixels => 1;
+        internal static bool CanAutoPause => true;
         public static bool IsPaused => OverlayKeyboardFocus.Instance != null
             && OverlayKeyboardFocus.Instance.IsPaused;
+
+        // The clean host intentionally needs no optional input package.
+        internal static bool ToggleSourcePressed => Application.isFocused && Input.GetKeyDown(KeyCode.F8);
+        internal static bool TogglePassthroughPressed => Application.isFocused && Input.GetKeyDown(KeyCode.F9);
+        internal static bool AddWindowPressed => Application.isFocused && Input.GetKeyDown(KeyCode.P);
 
         internal static void Attach(GameObject host)
         {

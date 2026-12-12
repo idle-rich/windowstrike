@@ -1,40 +1,39 @@
 using UnityEngine;
-using WindowStrike.RuntimeDesktop;
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+using PauseHost = WindowStrike.RuntimeDesktop.MacOsKeyboardControlModeRuntime;
+#elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using PauseHost = WindowStrike.RuntimeDesktop.WindowsKeyboardControlModeRuntime;
+#else
+using PauseHost = WindowStrike.RuntimeDesktop.DesktopKeyboardControlModeRuntimeBase;
+#endif
 
 namespace ChildhoodForge
 {
-    /// <summary>
-    /// Single owner of focused shortcuts, pause and the resume target. The
-    /// desktop profile adds this to the same persistent host as the overlay.
-    /// </summary>
+    /// <summary>Adapt the shared desktop pause owner to the generated game's input and diagnostics.</summary>
     [DefaultExecutionOrder(-950)]
     [DisallowMultipleComponent]
-    public sealed class OverlayKeyboardFocus : MonoBehaviour
+    public sealed class OverlayKeyboardFocus : PauseHost
     {
         public static OverlayKeyboardFocus Instance { get; private set; }
-
-        public bool PauseOnFocusLoss = true;
-        public KeyCode PauseKey = KeyCode.Escape;
         public KeyCode QuitKey = KeyCode.F10;
-        public string ResumeLabel = "Resume";
-        public string RefocusLabel = "Take control";
-        public Font ResumeFont;
+        public bool IsPaused => IsPausedForDesktopInput;
+        public bool ManualPause => IsPaused && !PausedByFocus;
 
-        public bool HasKeyboardFocus { get; private set; }
-        public bool ManualPause { get; private set; }
-        public bool PausedByFocus => PauseOnFocusLoss && !HasKeyboardFocus;
-        public bool IsPaused { get; private set; }
-
-        private DesktopOverlayWindowRuntimeBase _overlay;
         private ForgeDiagnostics _diagnostics;
-        // A live simulation still needs a way back to a click-through window.
-        private bool NeedsControl => IsPaused || !HasKeyboardFocus;
-        private bool _interactive;
-        private float _savedTimeScale;
-        private bool _savedAudioPause;
-        private readonly DesktopResumeControl _resumeControl = new DesktopResumeControl();
+        private bool _wasFocused;
+        private bool _wasPaused;
 
-        private void OnEnable()
+#if UNITY_EDITOR || !(UNITY_STANDALONE_OSX || UNITY_STANDALONE_WIN)
+        // The simulated host uses the base class's focused Esc and GUI button only.
+        protected override RuntimePlatform PlayerPlatform => Application.platform;
+        protected override bool WasEscapePressed() => false;
+        protected override Vector2Int PointerPosition() => default;
+        protected override bool IsResumeShortcutDown() => false;
+        protected override bool IsLeftMouseButtonDown() => false;
+        protected override bool ReadMousePress() => false;
+#endif
+
+        protected override void OnEnable()
         {
             if (Instance != null && Instance != this)
             {
@@ -43,169 +42,40 @@ namespace ChildhoodForge
             }
 
             Instance = this;
+            base.OnEnable();
             DesktopActionInput.Reset();
             _diagnostics = ForgeDiagnostics.Start();
-            RefreshFocus();
         }
 
-        private void OnDisable()
+        protected override void OnDisable()
         {
             if (Instance != this)
-            {
                 return;
-            }
 
-            SetStripInteractive(false);
-            if (_overlay != null)
-            {
-                _overlay.SetRegionOnly(false);
-            }
-            SetPaused(false);
-            ManualPause = false;
+            base.OnDisable();
             _diagnostics?.Dispose();
             _diagnostics = null;
             DesktopActionInput.Reset();
             Instance = null;
         }
 
-        public void SetManualPause(bool paused)
-        {
-            ManualPause = paused;
-            SetPaused(isActiveAndEnabled && (ManualPause || PausedByFocus));
-        }
-
         internal void RecordInput(bool unity, bool native) => _diagnostics?.RecordInput(unity, native);
 
-        private void Update()
+        protected override void Update()
         {
-            RefreshFocus();
-            if (HasKeyboardFocus)
+            base.Update();
+            var focused = HasKeyboardFocus;
+            if (_wasFocused != focused || _wasPaused != IsPaused)
             {
-                if (DesktopActionInput.ShortcutPressed(QuitKey))
-                {
-                    SetStripInteractive(false);
-                    Application.Quit();
-                    return;
-                }
-
-                if (DesktopActionInput.ShortcutPressed(PauseKey))
-                {
-                    SetManualPause(!ManualPause);
-                }
-            }
-
-            if (_overlay != null)
-            {
-                _overlay.SetRegionOnly(NeedsControl);
-            }
-            SetStripInteractive(NeedsControl && _overlay != null && _overlay.IsReady
-                && _overlay.IsGlobalPointerInside(ResumeRect()));
-            if (_interactive && Input.GetMouseButtonDown(0))
-            {
-                Resume();
-            }
-
-            _diagnostics?.Tick(HasKeyboardFocus, ManualPause, PausedByFocus);
-        }
-
-        private void RefreshFocus()
-        {
-            // F8 can add the native backend after starting in simulation.
-            if (_overlay == null)
-            {
-                _interactive = false;
-                TryGetComponent(out _overlay);
-            }
-
-            var focused = _overlay != null && _overlay.IsReady
-                ? _overlay.IsApplicationActive
-                : Application.isFocused;
-            if (HasKeyboardFocus != focused)
-            {
-                HasKeyboardFocus = focused;
                 DesktopActionInput.Reset();
+                _wasFocused = focused;
+                _wasPaused = IsPaused;
             }
 
-            SetPaused(ManualPause || PausedByFocus);
-        }
+            if (focused && DesktopActionInput.ShortcutPressed(QuitKey))
+                Application.Quit();
 
-        private void SetPaused(bool paused)
-        {
-            if (IsPaused == paused)
-            {
-                return;
-            }
-
-            IsPaused = paused;
-            DesktopActionInput.Reset();
-            if (paused)
-            {
-                _savedTimeScale = Time.timeScale;
-                _savedAudioPause = AudioListener.pause;
-                Time.timeScale = 0f;
-                AudioListener.pause = true;
-            }
-            else
-            {
-                SetStripInteractive(false);
-                Time.timeScale = _savedTimeScale;
-                AudioListener.pause = _savedAudioPause;
-            }
-        }
-
-        private void SetStripInteractive(bool interactive)
-        {
-            if (_interactive == interactive)
-            {
-                return;
-            }
-
-            _interactive = interactive;
-            if (_overlay != null && _overlay.IsReady)
-            {
-                _overlay.SetPointerRegionInteractive(interactive);
-            }
-        }
-
-        private void Resume()
-        {
-            SetStripInteractive(false);
-            if (_overlay != null)
-            {
-                _overlay.SetRegionOnly(false);
-            }
-            if (!HasKeyboardFocus && _overlay != null && _overlay.IsReady)
-            {
-                _overlay.ResumeKeyboardControl();
-            }
-
-            ManualPause = false;
-            RefreshFocus();
-        }
-
-        // Both OnGUI and native hit testing use top-left render pixels.
-        private static Rect ResumeRect()
-        {
-            return DesktopResumeControl.Bounds(
-                DesktopResumeControl.SafeArea(Screen.width, Screen.height));
-        }
-
-        private void OnGUI()
-        {
-            if (!NeedsControl)
-            {
-                return;
-            }
-
-            var label = IsPaused ? ResumeLabel : RefocusLabel;
-            if (string.IsNullOrWhiteSpace(label))
-            {
-                label = IsPaused ? "Resume" : "Take control";
-            }
-            if (_resumeControl.Draw(ResumeRect(), label, ResumeFont, _interactive))
-            {
-                Resume();
-            }
+            _diagnostics?.Tick(focused, ManualPause, PausedByFocus);
         }
     }
 }

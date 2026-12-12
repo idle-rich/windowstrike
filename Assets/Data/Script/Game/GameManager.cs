@@ -1,6 +1,5 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using Mirror;
 using Modules.FSM;
@@ -10,12 +9,15 @@ using Contra.CheatCode;
 using Contra.Network;
 using Contra.Bullets;
 using WindowStrike.Gameplay;
+using WindowStrike.RuntimeDesktop;
 
 namespace Contra
 {
-    public class GameManager : MonoSingleton<GameManager>
+    public class GameManager : MonoSingleton<GameManager>, IDesktopSession
     {
         private const string GameplaySceneName = "DesktopPrototype";
+        private const float DesktopCameraHalfHeight = 13.5f;
+        private Vector2Int _battlefieldSize;
 
         [SerializeField]
         private GlobalData _GD;
@@ -50,6 +52,12 @@ namespace Contra
         /// </summary>
         public bool GameEnd { get; set; }
 
+        internal static bool UsesDesktopRoundFlow => SceneManager.GetActiveScene().name == GameplaySceneName;
+
+        IDesktopPlayer IDesktopSession.Player => Player.P1;
+
+        private int _mailboxId = -1;
+        private MyNetworkManager _networkManager;
         private FSM_Controller _FSMC;
 
         private bool _WindowStrikeReplayRequested;
@@ -107,13 +115,18 @@ namespace Contra
                 return;
 
             MainCamera.orthographic = true;
-            MainCamera.orthographicSize = 13.5f;
+            MainCamera.orthographicSize = DesktopCameraHalfHeight;
             MainCamera.rect = new Rect(0f, 0f, 1f, 1f);
             MainCamera.targetTexture = null;
             MainCamera.transform.position = new Vector3(0f, 0f, -10f);
 
+            // Switching Spaces can finish after the player has spawned.
+            // Keep the previous walls during the zero-sized transition.
+            if (Screen.width <= 2 || Screen.height <= 2)
+                return;
+            _battlefieldSize = new Vector2Int(Screen.width, Screen.height);
             float camWidth = MainCamera.orthographicSize * 2
-                * Screen.width / Mathf.Max(1f, Screen.height);
+                * _battlefieldSize.x / _battlefieldSize.y;
             Transform leftWall = MainCamera.transform.Find("LeftWall");
             if (leftWall == null)
                 leftWall = GameObject.Find("LeftWall")?.transform;
@@ -143,7 +156,7 @@ namespace Contra
             IEnumerator __GameStartSoundPlay()
             {
                 SoundManager.Inst.Play(SoundManager.SoundType.BGM, "GameStart", false);
-                while (SoundManager.Inst.IsSourcePlaying(SoundManager.SoundType.BGM))
+                while (DesktopRuntimeProfile.IsPaused || SoundManager.Inst.IsSourcePlaying(SoundManager.SoundType.BGM))
                     yield return null;
                 SoundManager.Inst.Play(SoundManager.SoundType.BGM, "BGM", true);
             }
@@ -243,6 +256,46 @@ namespace Contra
         protected override void OnAwake()
         {
             DontDestroyOnLoad(gameObject);
+            DesktopGameplaySession.Bind(this);
+        }
+
+        private void OnDestroy()
+        {
+            DesktopGameplaySession.Unbind(this);
+            if (_networkManager != null)
+                _networkManager.OnServerPlayerAdded -= OnServerPlayerAdded;
+            if (_mailboxId >= 0 && MessageManager.Inst != null)
+                MessageManager.Inst.UnRegist(_mailboxId);
+            if (_FSMC != null && FSMManager.Inst != null)
+                FSMManager.Inst.UnRegistFSMC(_FSMC);
+        }
+
+        private void OnServerPlayerAdded(NetPlayer _, NetworkConnectionToClient connection)
+        {
+            var prefab = _networkManager.spawnPrefabs.Find(candidate => candidate.name == "Player");
+            var marker = connection == NetworkServer.localConnection ? "P1SpawnPos" : "P2SpawnPos";
+            NetworkServer.Spawn(Instantiate(prefab, SpawnPosition(marker), Quaternion.identity));
+
+            if (IsTwoPlayers && LocalPlayerNum == 2)
+            {
+                var second = Instantiate(_networkManager.playerPrefab).GetComponent<NetPlayer>();
+                NetworkServer.Spawn(second.gameObject, NetworkServer.localConnection);
+                second.SetPID(2);
+                NetworkServer.Spawn(Instantiate(prefab, SpawnPosition("P2SpawnPos"), Quaternion.identity));
+            }
+        }
+
+        internal static Vector3 SpawnPosition(string markerName)
+        {
+            var spawn = GameObject.Find(markerName).transform.position;
+            if (UsesDesktopRoundFlow)
+            {
+                // The authored -18 marker can be in or beyond the wall at 4:3.
+                var halfWidth = DesktopCameraHalfHeight * Screen.width / Mathf.Max(1f, Screen.height);
+                var limit = Mathf.Max(0f, halfWidth - 2f);
+                spawn.x = Mathf.Clamp(spawn.x, -limit, limit);
+            }
+            return spawn;
         }
 
         private void Start()
@@ -255,10 +308,10 @@ namespace Contra
             SoundManager.Inst.LoadSounds();
 
             //注册一个名为GameManager的邮箱
-            MessageManager.Inst.Regist("GameManager");
+            _mailboxId = MessageManager.Inst.Regist("GameManager");
 
             //当玩家模式选择完毕时，可以开启Host/Client
-            MessageManager.Inst.CreateFilter("GameManager",
+            MessageManager.Inst.CreateFilter(_mailboxId,
                 (in GameMessage gm) => gm.Type == 0,
                 (in GameMessage gm) =>
                 {
@@ -275,20 +328,25 @@ namespace Contra
                     _FSMC.StateTransfer("Game");
                 });
             //当房间就绪时，Host开始游戏
-            MessageManager.Inst.CreateFilter("GameManager",
+            MessageManager.Inst.CreateFilter(_mailboxId,
                  (in GameMessage gm) => gm.Type == 1,
                  (in GameMessage gm) => _FSMC.CancelBlock());
             //Boss被击败
-            MessageManager.Inst.CreateFilter("GameManager",
+            MessageManager.Inst.CreateFilter(_mailboxId,
                 (in GameMessage gm) => gm.Type == 2,
                 (in GameMessage gm) =>
                 {
                     if (NetworkServer.active)
                     {
+                        if (UsesDesktopRoundFlow && (Player.P1 == null || Player.P1.IsDead
+                            || NetPlayer.P1 == null || !NetPlayer.P1.PlayerControl))
+                            return;
+
                         NetPlayer.P1.PlayerControl = false;
-                        if (SceneManager.GetActiveScene().name == GameplaySceneName)
+                        if (UsesDesktopRoundFlow)
                         {
-                            StartCoroutine(WindowStrikeSuccess());
+                            Player.P1.FinishDesktopCombat();
+                            StartCoroutine(WindowStrikeSuccess(NetPlayer.P1));
                         }
                         else
                         {
@@ -303,46 +361,17 @@ namespace Contra
                         NetPlayer.P1.PlaySound(SoundManager.SoundType.BGM, "Success", false);
                     }
 
-                    GameObject.Find("RightWall").SetActive(false);
+                    if (!UsesDesktopRoundFlow)
+                        GameObject.Find("RightWall").SetActive(false);
                 });
             //游戏结束，回到Title
-            MessageManager.Inst.CreateFilter("GameManager",
+            MessageManager.Inst.CreateFilter(_mailboxId,
                 (in GameMessage gm) => gm.Type == 3,
                 (in GameMessage gm) => _FSMC.StateExit());
 
             //当Netplayer被添加时（进入game scene以后），此时，Host为它们在对应位置生成Player
-            MyNetworkManager.Inst.OnServerPlayerAdded += (x, y) =>
-            {
-                if (y == NetworkServer.localConnection)
-                {
-                    NetworkServer.Spawn(
-                        Instantiate(
-                            MyNetworkManager.Inst.spawnPrefabs.Find((x) => x.name == "Player"),
-                            GameObject.Find("P1SpawnPos").transform.position,
-                            Quaternion.identity));
-                }
-                else
-                {
-                    NetworkServer.Spawn(
-                            Instantiate(
-                                MyNetworkManager.Inst.spawnPrefabs.Find((x) => x.name == "Player"),
-                                GameObject.Find("P2SpawnPos").transform.position,
-                                Quaternion.identity));
-                }
-
-                //本地双人的情况下
-                if (IsTwoPlayers && LocalPlayerNum == 2)
-                {
-                    NetPlayer player = Instantiate(MyNetworkManager.Inst.playerPrefab).GetComponent<NetPlayer>();
-                    NetworkServer.Spawn(player.gameObject, NetworkServer.localConnection);
-                    player.SetPID(2);
-                    NetworkServer.Spawn(
-                        Instantiate(
-                            MyNetworkManager.Inst.spawnPrefabs.Find((x) => x.name == "Player"),
-                            GameObject.Find("P2SpawnPos").transform.position,
-                            Quaternion.identity));
-                }
-            };
+            _networkManager = MyNetworkManager.Inst;
+            _networkManager.OnServerPlayerAdded += OnServerPlayerAdded;
 
             //初始化作弊码
             CheatCodeManager.AddCheatCode("30Lives",
@@ -384,22 +413,26 @@ namespace Contra
             _FSMC.Run();
         }
 
-        private IEnumerator WindowStrikeSuccess()
+        private IEnumerator WindowStrikeSuccess(NetPlayer winner)
         {
             yield return new WaitForSeconds(2f);
-            if (NetPlayer.P1 != null)
-                NetPlayer.P1.GameEnd(true);
+            if (winner != null && winner == NetPlayer.P1 && !winner.PlayerControl)
+                winner.GameEnd(true);
         }
 
         private void Update()
         {
             if (MainCamera != null)
+            {
+                if (Started && _battlefieldSize != new Vector2Int(Screen.width, Screen.height)
+                    && UsesDesktopRoundFlow)
+                    ResetWindowStrikeBattlefieldView();
                 GeometryUtility.CalculateFrustumPlanes(MainCamera, _FrustumPlanes);
+            }
 
             // Esc belongs to the desktop pause controller. Use a frame edge
             // here so quit also works while the physics clock is paused.
-            if (Application.isFocused && Keyboard.current != null
-                && Keyboard.current.f10Key.wasPressedThisFrame)
+            if (DesktopRuntimeProfile.QuitPressed)
                 Application.Quit();
         }
 

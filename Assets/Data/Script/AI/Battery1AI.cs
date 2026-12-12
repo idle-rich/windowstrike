@@ -95,7 +95,7 @@ namespace Contra.AI
                 },
                 update: (x) =>
                 {
-                    if (Mathf.Abs(Player.ClosestAliveOne(transform.position).transform.position.x - transform.position.x) < 10)
+                    if (Time.timeScale > 0f && Mathf.Abs(Player.ClosestAliveOne(transform.position).transform.position.x - transform.position.x) < 10)
                         x.GotoState("Active");
                 },
                 exit: (x) =>
@@ -108,10 +108,13 @@ namespace Contra.AI
                 enter: (x) =>
                 {
                     x.Attached_FSM.Controller.Block();
-                    DOVirtual.DelayedCall(1.2f, () => _FSMC?.CancelBlock());
+                    DOVirtual.DelayedCall(1.2f, _FSMC.CancelBlock, false).SetLink(gameObject, LinkBehaviour.KillOnDisable);
                 },
                 update: (x) =>
                 {
+                    if (Time.timeScale == 0f)
+                        return;
+
                     Vector3 dir = Player.ClosestAliveOne(transform.position).transform.position - transform.position;
 
                     if (dir.x.Abs() > 10)
@@ -150,20 +153,12 @@ namespace Contra.AI
                    x.Attached_FSM.Controller.Block();
 
                    Vector3 dir = x.GetAttachedData<Vector3>();
-                   Bullet.Spawn("Enemy", transform.position + dir * 1.5f, dir);
-                   DOVirtual.DelayedCall(0.2f, () =>
-                   {
-                       Vector3 dir = x.GetAttachedData<Vector3>();
-                       Bullet.Spawn("Enemy", transform.position + dir * 1.5f, dir);
-                   }).SetId(this).onComplete = () =>
-                       {
-                           DOVirtual.DelayedCall(0.2f, () =>
-                           {
-                               Vector3 dir = x.GetAttachedData<Vector3>();
-                               Bullet.Spawn("Enemy", transform.position + dir * 1.5f, dir);
-                               x.Attached_FSM.Controller.CancelBlock();
-                           }).SetId(this);
-                       };
+                   void Shoot() => Bullet.Spawn("Enemy", transform.position + dir * 1.5f, dir);
+                   Shoot();
+                   DOTween.Sequence().SetUpdate(false).SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                       .AppendInterval(0.2f).AppendCallback(Shoot)
+                       .AppendInterval(0.2f).AppendCallback(Shoot)
+                       .OnComplete(_FSMC.CancelBlock);
 
                    x.GotoState("Active");
                });
@@ -197,9 +192,9 @@ namespace Contra.AI
 
         private void OnDestroy()
         {
-            if (FSMManager.Inst != null)
+            _FSMC?.CancelBlock();
+            if (_FSMC != null && FSMManager.Inst != null)
                 FSMManager.Inst.UnRegistFSMC(_FSMC);
-            DOTween.Kill(this);
         }
     }
 }

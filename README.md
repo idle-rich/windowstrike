@@ -12,7 +12,8 @@ WindowStrike is an experimental desktop-native, single-screen action game. The t
 - **Single-player modes.** Hard (1 life), Classic (3 lives) and Cheat (unlimited lives), selected from the start menu.
 - **Desktop-aware spawn rules.** Moving enemies drop in from the upper sides, with at most 3 per window. New windows receive a fixed turret or infantry within 20 seconds. Weapon crates can drop before the boss.
 - **Boss encounter.** Reach the upper half of the screen and survive for 30 seconds.
-- **Pause and resume.** `F10` quits when focused. `Esc` pauses during native play; on macOS, editable text fields can also trigger focus-aware auto-pause. `Control+Option+R` (macOS) or `Control+Alt+R` (Windows) resumes. Death and summary dialogs restore mouse input.
+- **Pause and resume.** During native play, press `Esc` to pause or resume. On macOS, click **CONTINUE GAME** or press `Control+Option+R` to resume. On Windows, use `Control+Alt+R`. Death and summary dialogs restore mouse input. `F10` quits when focused.
+- **Focus.** Switching to another app pauses and hides gameplay. Moving or resizing a window keeps gameplay running; release the mouse to return keyboard control. No macOS Accessibility setup is needed.
 - **Diagnostics.** `F8` switches between the real desktop and the simulator, `F9` toggles mouse passthrough, and `P` adds a simulated window.
 - **Tests.** Core logic tests run without Unity, plus Unity EditMode tests.
 
@@ -22,7 +23,7 @@ Prebuilt macOS and Windows packages are published on the GitHub Releases page:
 
 <https://github.com/idle-rich/windowstrike/releases>
 
-macOS builds are ad-hoc signed, and Windows builds are preview-only; see [Known limitations](#known-limitations).
+Local macOS builds default to ad-hoc signing; Windows builds are preview-only; see [Known limitations](#known-limitations).
 
 ## Build from source
 
@@ -50,7 +51,7 @@ Source code is licensed under **GPL-3.0**; see [LICENSE](LICENSE). Contra-relate
 
 ## Known limitations
 
-- **macOS signing.** Release builds are ad-hoc signed and not notarized. First launch may require right-click → Open, or System Settings → Privacy & Security → Open Anyway. A stable Apple Developer ID signature is still to be set up for distribution.
+- **macOS signing.** Tag builds use ad-hoc signing unless a publisher identity is configured. Packages are not notarized. See [signing for updates](docs/building.md#macos-signing-and-updates).
 - **Windows 11 validation pending.** Windows builds and the Win32/DWM adapter exist, but real-machine validation of transparency, DPI scaling, focus behavior and stability has not been completed. Treat Windows as a preview.
 - **Multi-monitor is out of scope.** The game targets the main display and the current Space. Multi-monitor setups and windows spanning displays are not supported.
 - **Occlusion.** Pixel-perfect occlusion of complex transparent windows on macOS is not implemented.
@@ -70,11 +71,17 @@ WindowStrike 是一个桌面原生的单屏动作游戏：真实应用窗口的�
 - `WindowStrike.Tests.EditMode`：像素矩形、窗口裁剪、窗口修订、平台注册、安全高度和 3 敌人上限测试；
 - `Assets/ThirdParty/ContraUnity`：上游许可证、固定提交与来源说明；
 
-启动应用后会显示三个纯单人模式：困难模式 1 条命、经典模式 3 条命、作弊模式无限命；可用 `W/S` + `J` 或鼠标点击选择，随后建立本地单人 Host 并进入桌面战场，不再暴露原版多人入口。玩家使用原版 Bill、武器、动画、移动敌人、固定炮台、驻守步兵、Boss、像素贴图、音效和 UI。macOS 构建默认读取主显示器内的真实普通窗口，只使用窗口 ID、进程 ID、层级、透明度和矩形，不读取标题、文本、截图或文件内容。
+启动应用后会显示三个纯单人模式：困难模式 1 条命、经典模式 3 条命、作弊模式无限命；用 `W/S` 或方向键选择、`J` 或回车开始，也可直接点击整行，随后建立本地单人 Host 并进入桌面战场，不再暴露原版多人入口。玩家使用原版 Bill、武器、动画、移动敌人、固定炮台、驻守步兵、Boss、像素贴图、音效和 UI。macOS 构建默认读取主显示器内的真实普通窗口，生成平台只使用窗口 ID、进程 ID、层级、透明度和矩形，不读取标题、文本、截图或文件内容。
 
-默认键位：`A/D` 移动，`W/S` 瞄准，`J` 射击，`K` 跳跃，死亡弹窗中可按 `R` 重开。前台按 `F10` 退出。桌面战斗中，`Esc` 手动暂停或恢复，不依赖 macOS“辅助功能”权限；暂停会冻结玩家、敌人、子弹、动画、刷新计时和音效，同时隐藏全部游戏画面，只在屏幕右侧保留小型 **CONTINUE [ESC]** 悬浮控件，不修改玩家无敌状态。按住鼠标拖动或缩放其他应用窗口时战斗继续运行，玩家仍可同时使用动作键；授权后，其他应用中的输入框、编辑区等可编辑文本控件获得焦点时也会自动进入相同暂停状态。点击继续控件、再次按 `Esc`，或在 macOS 按 `Control+Option+R`、Windows 按 `Control+Alt+R`，会恢复游戏画面、运行状态与键盘焦点。输入适配器只读取动作键、暂停键和恢复组合键，不记录键历史或文本，`J/K` 同时使用 Unity 按下事件兜底，避免快速点按丢失。死亡/结算弹窗会自动关闭鼠标穿透并恢复点击。`F8` 可切换真实桌面与模拟器，`F9` 可手动切换鼠标穿透。模拟器模式中可按 `P` 新增窗口，也可拖动和缩放窗口。
+默认键位：`A/D` 移动，`W/S` 瞄准，`J` 射击，`K` 跳跃，左上角显示模式和包含当前角色的剩余生命，自动复活不补满生命、不触发高处计时。死亡弹窗可按 `R` 或回车重试，通关后按回车再玩一局。前台按 `F10` 退出。
 
-macOS 启动直接显示模式选择。用 `W/S` 或方向键选择、`J` 或回车开始，也可直接点击模式。默认可用 `Esc` 暂停。需要输入框自动暂停时，在菜单按 `O` 或点击 **AUTO PAUSE SETTINGS**，在系统设置的“隐私与安全性 → 辅助功能”中启用。程序只读取当前焦点控件的类型和可编辑状态，不读取文本、选区或键盘内容。开发构建会为应用写入稳定的本地 designated requirement，避免每次 Unity 重打包都生成新的辅助功能身份；从旧试玩包升级到这套签名时，需要把系统设置中的 WindowStrike 开关关闭再打开一次。正式分发仍应改用稳定的 Apple Developer ID 签名。
+桌面战斗中按 `Esc` 暂停或恢复。暂停会冻结角色、敌人、子弹、动画、计时和音效，隐藏游戏画面，不改变无敌状态。macOS 上可点击右侧 **CONTINUE GAME** 或按 `Control+Option+R` 恢复；Windows 上可按 `Control+Alt+R` 恢复。
+
+切换应用或点击其他窗口使游戏失焦时，游戏会自动暂停并隐藏，只保留右侧 **CONTINUE GAME** 按钮。拖动或缩放窗口时不中断战斗，松手后自动取回键盘控制。若系统拒绝切回游戏，则暂停等待手动恢复。无需授予 macOS 辅助功能权限。
+
+输入适配器不记录按键历史或文本，`J/K` 同时使用 Unity 按下事件兜底，避免快速点按丢失。死亡/结算弹窗会自动关闭鼠标穿透并恢复点击。`F8` 可切换真实桌面与模拟器，`F9` 可手动切换鼠标穿透。模拟器模式中按 `P` 或点 **+ Add window** 新增窗口，拖动标题栏移动，在工具栏调整宽高，点 `X` 关闭。切回真实桌面后再按 `F8` 会保留模拟窗口布局。
+
+本地编译和未配置发布证书的标签构建默认使用临时签名，未公证，不影响失焦暂停。参见[构建与签名](docs/building.md#macos-signing-and-updates)。
 
 当前桌面单局规则已经接入：屏幕底边是全宽不可见地面、窗口只有顶边可站立、角色不随窗口移动、移动敌人从两侧上方坠入、每个窗口最多承接 3 个移动敌人、新窗口 20 秒内在顶边随机位置出现原版固定炮台或驻守步兵，任意两个固定敌人横向间距大于 1/4 屏宽；Boss 出现前还会随机飞过可击落的原版武器箱，掉落机枪、火球、激光、霰弹或步枪补给。到达上半屏并存活 30 秒后出现原版 Boss；有限命模式耗尽全部生命后可选择 Retry/Exit。
 

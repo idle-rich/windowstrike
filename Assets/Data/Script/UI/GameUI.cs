@@ -3,11 +3,12 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using DG.Tweening;
+using WindowStrike.Simulation;
 
 public class GameUI : MonoBehaviour
 {
     private const string DesktopPrototypeScene = "DesktopPrototype";
-    private const float DesktopHudItemScale = 0.75f;
+    private bool _desktop;
 
     public static GameUI Inst { get; private set; }
 
@@ -30,12 +31,19 @@ public class GameUI : MonoBehaviour
                   select item.gameObject).ToArray();
         _Info = transform.Find("Info").gameObject;
 
-        // CanvasScaler already adapts the HUD to the current display. Reusing the
-        // Canvas transform scale here made the desktop HUD enormous on Retina
-        // displays and pushed the GAME OVER sprite outside the visible desktop.
-        float scale = SceneManager.GetActiveScene().name == DesktopPrototypeScene
-            ? DesktopHudItemScale
-            : GetComponent<Canvas>().transform.localScale.x * 0.5f;
+        _desktop = SceneManager.GetActiveScene().name == DesktopPrototypeScene;
+        if (_desktop)
+        {
+            // Bind the scene's actual player-one art and bitmap text. The desktop
+            // session owns life totals and retry/replay instead of the multiplayer RPC.
+            transform.Find("RightPanel").gameObject.SetActive(false);
+            var result = transform.Find("Fail").GetComponent<Image>();
+            FindObjectOfType<DesktopRoundFlowRuntime>().BindHud(GetComponent<Canvas>(),
+                _Left, result, result.GetComponentInChildren<Text>(true));
+            return;
+        }
+
+        float scale = GetComponent<Canvas>().transform.localScale.x * 0.5f;
         for (int i = 0; i < _Left.Length; i++)
         {
             _Left[i].transform.localScale = scale * Vector3.one;
@@ -45,6 +53,8 @@ public class GameUI : MonoBehaviour
 
     public void SetLifeCount(int pid, int num)
     {
+        if (_desktop)
+            return;
         if (num > 3)
             num = 3;
         GameObject[] gos = pid == 1 ? _Left : _Right;
@@ -64,7 +74,7 @@ public class GameUI : MonoBehaviour
         Text txt = Instantiate(_InfoTextPrefab).GetComponent<Text>();
         txt.text = info;
         txt.transform.SetParent(_Info.transform, false);
-        DOVirtual.DelayedCall(3, () => Destroy(txt.gameObject));
+        DOVirtual.DelayedCall(3, () => Destroy(txt.gameObject), false).SetLink(txt.gameObject);
     }
 
     public void GameEndUI(bool is_success)

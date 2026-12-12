@@ -1,27 +1,15 @@
-using System;
 using System.Collections.Generic;
-using System.Reflection;
 using Mirror;
 using UnityEngine;
+using WindowStrike.RuntimeDesktop;
 
 namespace WindowStrike.Simulation
 {
     /// <summary>
-    /// Sends the upstream Contra flying weapon carrier across the desktop at
-    /// random intervals before the boss. The carrier itself owns hit, drop and
-    /// pickup behaviour; reflection only selects its weapon type.
+    /// Schedules carriers before the boss. Each carrier owns its drop selection.
     /// </summary>
-    public sealed class DesktopFlyingAmmoBoxRuntime : MonoBehaviour
+    public sealed class DesktopFlyingAmmoBoxRuntime : MonoBehaviour, IDesktopRoundReset
     {
-        private static readonly string[] WeaponTypeNames =
-        {
-            "Machine",
-            "Fireball",
-            "Laser",
-            "Shotgun",
-            "Rifle"
-        };
-
         [SerializeField]
         private GameObject flyAmmoBoxPrefab;
 
@@ -40,8 +28,6 @@ namespace WindowStrike.Simulation
         private readonly List<GameObject> _liveCarriers = new List<GameObject>();
         private DesktopBossFlowRuntime _bossFlow;
         private Camera _camera;
-        private MonoBehaviour _player;
-        private PropertyInfo _isDeadProperty;
         private float _nextSpawnAt = -1f;
 
         public void Configure(GameObject prefab)
@@ -58,7 +44,7 @@ namespace WindowStrike.Simulation
         private void Update()
         {
             RemoveDestroyedCarriers();
-            if (!NetworkServer.active || flyAmmoBoxPrefab == null)
+            if (!NetworkServer.active || flyAmmoBoxPrefab == null || DesktopRuntimeProfile.IsPaused)
             {
                 return;
             }
@@ -68,31 +54,13 @@ namespace WindowStrike.Simulation
                 _bossFlow = GetComponent<DesktopBossFlowRuntime>();
             }
 
-            if (_bossFlow != null && _bossFlow.BossActive)
+            if (!DesktopGameplaySession.IsPlaying || (_bossFlow != null && _bossFlow.BossActive))
             {
-                ClearLiveCarriers();
-                _nextSpawnAt = -1f;
+                ResetRound();
                 return;
             }
 
-            if (_player == null)
-            {
-                FindPlayer();
-            }
-
-            if (_player == null || _isDeadProperty == null || IsPlayerDead())
-            {
-                ClearLiveCarriers();
-                _nextSpawnAt = -1f;
-                return;
-            }
-
-            if (_camera == null)
-            {
-                _camera = Camera.main;
-            }
-
-            if (_camera == null)
+            if (!DesktopRenderSurface.TryGetCamera(ref _camera))
             {
                 return;
             }
@@ -129,87 +97,17 @@ namespace WindowStrike.Simulation
             position.z = 0f;
 
             var carrier = Instantiate(flyAmmoBoxPrefab, position, Quaternion.identity);
-            var ammoTypeProperty = FindAmmoTypeProperty(carrier);
-            if (ammoTypeProperty == null || !ammoTypeProperty.PropertyType.IsEnum)
+            var pickup = carrier.GetComponent<IDesktopPickupCarrier>();
+            if (pickup == null)
             {
-                Debug.LogError("FlyAmmoBox prefab does not expose its upstream AmmoType property.");
+                Debug.LogError("FlyAmmoBox prefab requires an IDesktopPickupCarrier component.");
                 Destroy(carrier);
                 return;
             }
 
-            var weaponName = WeaponTypeNames[
-                UnityEngine.Random.Range(0, WeaponTypeNames.Length)];
-            var weaponType = Enum.Parse(ammoTypeProperty.PropertyType, weaponName);
-            var carrierBehaviour = FindCarrierBehaviour(carrier);
-            ammoTypeProperty.SetValue(carrierBehaviour, weaponType, null);
-
+            pickup.InitializeRandomDrop();
             NetworkServer.Spawn(carrier);
             _liveCarriers.Add(carrier);
-            Debug.Log($"WindowStrike flying carrier spawned with {weaponName} ammo.");
-        }
-
-        private static MonoBehaviour FindCarrierBehaviour(GameObject carrier)
-        {
-            var behaviours = carrier.GetComponents<MonoBehaviour>();
-            for (var index = 0; index < behaviours.Length; index++)
-            {
-                if (string.Equals(
-                        behaviours[index].GetType().FullName,
-                        "Contra.AI.FlyAmmoBox",
-                        StringComparison.Ordinal))
-                {
-                    return behaviours[index];
-                }
-            }
-
-            return null;
-        }
-
-        private static PropertyInfo FindAmmoTypeProperty(GameObject carrier)
-        {
-            var behaviour = FindCarrierBehaviour(carrier);
-            return behaviour?.GetType().GetProperty(
-                "AmmoType",
-                BindingFlags.Instance | BindingFlags.Public);
-        }
-
-        private void FindPlayer()
-        {
-            var behaviours = FindObjectsOfType<MonoBehaviour>();
-            for (var index = 0; index < behaviours.Length; index++)
-            {
-                var type = behaviours[index].GetType();
-                if (!string.Equals(type.FullName, "Contra.Player", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                var isDead = type.GetProperty(
-                    "IsDead",
-                    BindingFlags.Instance | BindingFlags.Public);
-                if (isDead == null || isDead.PropertyType != typeof(bool))
-                {
-                    continue;
-                }
-
-                _player = behaviours[index];
-                _isDeadProperty = isDead;
-                return;
-            }
-        }
-
-        private bool IsPlayerDead()
-        {
-            try
-            {
-                return (bool)_isDeadProperty.GetValue(_player, null);
-            }
-            catch (TargetException)
-            {
-                _player = null;
-                _isDeadProperty = null;
-                return true;
-            }
         }
 
         private void ScheduleNext(Vector2 delayRange)

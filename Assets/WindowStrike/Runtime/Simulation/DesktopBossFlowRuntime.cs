@@ -1,5 +1,3 @@
-using System;
-using System.Reflection;
 using Mirror;
 using UnityEngine;
 using WindowStrike.RuntimeDesktop;
@@ -7,11 +5,9 @@ using WindowStrike.RuntimeDesktop;
 namespace WindowStrike.Simulation
 {
     /// <summary>
-    /// Starts the boss survival clock when the real Contra player first reaches
-    /// the upper half of the desktop battlefield, then deploys the upstream boss.
-    /// Reflection keeps the desktop adapter isolated from the upstream assembly.
+    /// Starts the survival clock when the player first reaches the upper half of the desktop.
     /// </summary>
-    public sealed class DesktopBossFlowRuntime : MonoBehaviour
+    public sealed class DesktopBossFlowRuntime : MonoBehaviour, IDesktopRoundReset
     {
         [SerializeField]
         private GameObject bossPrefab;
@@ -24,12 +20,13 @@ namespace WindowStrike.Simulation
         private float activationViewportHeight = 0.5f;
 
         private Camera _camera;
-        private MonoBehaviour _player;
-        private PropertyInfo _isDeadProperty;
         private GameObject _boss;
         private float _survivalStartedAt = -1f;
 
         public bool BossActive => _boss != null;
+
+        public int RemainingSeconds => _survivalStartedAt < 0f
+            ? 0 : Mathf.CeilToInt(Mathf.Max(0f, survivalSeconds - (Time.time - _survivalStartedAt)));
 
         public void Configure(GameObject prefab)
         {
@@ -38,27 +35,17 @@ namespace WindowStrike.Simulation
 
         private void Update()
         {
-            if (!NetworkServer.active || bossPrefab == null)
+            if (!NetworkServer.active || bossPrefab == null || DesktopRuntimeProfile.IsPaused)
             {
                 return;
             }
 
-            if (_camera == null)
-            {
-                _camera = Camera.main;
-            }
-
-            if (_player == null)
-            {
-                FindPlayer();
-            }
-
-            if (_camera == null || _player == null || _isDeadProperty == null)
+            if (!DesktopRenderSurface.TryGetCamera(ref _camera))
             {
                 return;
             }
 
-            if (IsPlayerDead())
+            if (!DesktopGameplaySession.IsPlaying)
             {
                 ResetRound();
                 return;
@@ -71,7 +58,7 @@ namespace WindowStrike.Simulation
 
             if (_survivalStartedAt < 0f)
             {
-                var viewport = _camera.WorldToViewportPoint(_player.transform.position);
+                var viewport = _camera.WorldToViewportPoint(DesktopGameplaySession.Player.Position);
                 if (viewport.y >= activationViewportHeight)
                 {
                     _survivalStartedAt = Time.time;
@@ -82,45 +69,6 @@ namespace WindowStrike.Simulation
                 && Time.time - _survivalStartedAt >= survivalSeconds)
             {
                 SpawnBoss();
-            }
-        }
-
-        private void FindPlayer()
-        {
-            var behaviours = FindObjectsOfType<MonoBehaviour>();
-            for (var index = 0; index < behaviours.Length; index++)
-            {
-                var type = behaviours[index].GetType();
-                if (!string.Equals(type.FullName, "Contra.Player", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                var isDead = type.GetProperty(
-                    "IsDead",
-                    BindingFlags.Instance | BindingFlags.Public);
-                if (isDead == null || isDead.PropertyType != typeof(bool))
-                {
-                    continue;
-                }
-
-                _player = behaviours[index];
-                _isDeadProperty = isDead;
-                return;
-            }
-        }
-
-        private bool IsPlayerDead()
-        {
-            try
-            {
-                return (bool)_isDeadProperty.GetValue(_player, null);
-            }
-            catch (TargetException)
-            {
-                _player = null;
-                _isDeadProperty = null;
-                return true;
             }
         }
 
@@ -144,21 +92,6 @@ namespace WindowStrike.Simulation
                 NetworkServer.Destroy(_boss);
                 _boss = null;
             }
-        }
-
-        private void OnGUI()
-        {
-            if (GamePresentationVisibility.IsHidden
-                || _survivalStartedAt < 0f
-                || _boss != null)
-            {
-                return;
-            }
-
-            var remaining = Mathf.CeilToInt(
-                Mathf.Max(0f, survivalSeconds - (Time.time - _survivalStartedAt)));
-            var rect = new Rect((Screen.width - 300f) * 0.5f, 14f, 300f, 28f);
-            GUI.Box(rect, $"SURVIVE {remaining}s — BOSS INCOMING");
         }
     }
 }

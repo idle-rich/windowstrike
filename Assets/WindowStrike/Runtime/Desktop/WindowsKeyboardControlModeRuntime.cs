@@ -3,13 +3,9 @@ using UnityEngine;
 
 namespace WindowStrike.RuntimeDesktop
 {
-    /// <summary>
-    /// Esc toggles manual pause from any Windows application. Editable-control
-    /// focus also pauses automatically, while ordinary interactions keep combat
-    /// running.
-    /// </summary>
+    /// <summary>Native mouse state and pause/resume hotkeys for Windows.</summary>
     [DefaultExecutionOrder(-950)]
-    public sealed class WindowsKeyboardControlModeRuntime : DesktopKeyboardControlModeRuntimeBase
+    public class WindowsKeyboardControlModeRuntime : DesktopKeyboardControlModeRuntimeBase
     {
         private const int VkLeftMouseButton = 0x01;
         private const int VkEscape = 0x1B;
@@ -21,10 +17,7 @@ namespace WindowStrike.RuntimeDesktop
 
         protected override RuntimePlatform PlayerPlatform => RuntimePlatform.WindowsPlayer;
 
-        protected override bool IsEditableTextInputFocused()
-        {
-            return WindowsTextInputFocusDetector.IsEditableTextInputFocused();
-        }
+        protected override Vector2Int PointerPosition() => WindowsOverlayWindowRuntime.PointerPosition();
 
         protected override bool IsLeftMouseButtonDown()
         {

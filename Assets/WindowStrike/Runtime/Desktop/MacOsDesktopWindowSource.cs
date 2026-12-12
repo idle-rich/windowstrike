@@ -33,6 +33,7 @@ namespace WindowStrike.RuntimeDesktop
             public double Height;
         }
 
+        private readonly List<(long Id, PixelRect Bounds)> _frames;
         private readonly int _ownProcessId;
         private readonly Func<PixelRect> _screenBoundsProvider;
         private readonly Dictionary<long, DesktopWindowSnapshot> _previous =
@@ -47,8 +48,10 @@ namespace WindowStrike.RuntimeDesktop
 
         public MacOsDesktopWindowSource(
             int ownProcessId,
-            Func<PixelRect> screenBoundsProvider)
+            Func<PixelRect> screenBoundsProvider,
+            List<(long Id, PixelRect Bounds)> frames)
         {
+            _frames = frames;
             _ownProcessId = ownProcessId;
             _screenBoundsProvider = screenBoundsProvider
                 ?? throw new ArgumentNullException(nameof(screenBoundsProvider));
@@ -75,6 +78,7 @@ namespace WindowStrike.RuntimeDesktop
             {
                 var screenBounds = _screenBoundsProvider();
                 var current = new Dictionary<long, DesktopWindowSnapshot>();
+                _frames.Clear();
                 var frontWindowBounds = new List<PixelRect>();
                 var count = CFArrayGetCount(array).ToInt64();
                 for (long index = 0; index < count; index++)
@@ -90,6 +94,7 @@ namespace WindowStrike.RuntimeDesktop
                         continue;
                     }
 
+                    _frames.Add((windowId, fullBounds));
                     if (DesktopWindowFilterRules.TryProjectWindow(
                             fullBounds, frontWindowBounds,
                             MinimumVisibleWindowWidth, MinimumVisibleWindowHeight,

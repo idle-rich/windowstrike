@@ -40,9 +40,15 @@ namespace WindowStrike.Gameplay
             return true;
         }
 
-        public void Reset()
+        // Pause discards unconsumed input, not the character's ledge grace.
+        public void CancelBufferedJump()
         {
             _jumpBufferRemaining = 0f;
+        }
+
+        public void Reset()
+        {
+            CancelBufferedJump();
             _coyoteRemaining = 0f;
         }
     }

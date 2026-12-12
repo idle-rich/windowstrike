@@ -16,6 +16,11 @@ a real window to change a core decision. Apply the updated geometry during
 play or immediately on resume. If freezing the layout into a static background
 leaves the same strategies available, redesign the mechanic.
 
+**Treat focus loss as an interruption.** During native play, keep real
+window moves and resizes live. On other focus loss, freeze and hide the game
+until explicit resume. Use the host's gesture handling; never inspect text
+fields or request Accessibility access for pause.
+
 Work in the user's language. For a one-line request, own the defaults,
 implementation, tuning and local build.
 Use the current desktop OS, a new empty sibling project, one short session and

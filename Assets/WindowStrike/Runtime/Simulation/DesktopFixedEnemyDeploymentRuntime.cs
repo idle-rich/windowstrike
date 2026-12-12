@@ -12,7 +12,7 @@ namespace WindowStrike.Simulation
     /// prefabs onto newly observed window platforms. Once deployed, a fixed
     /// enemy owns a world position rather than following the source window.
     /// </summary>
-    public sealed class DesktopFixedEnemyDeploymentRuntime : MonoBehaviour
+    public sealed class DesktopFixedEnemyDeploymentRuntime : MonoBehaviour, IDesktopRoundReset
     {
         private const int FixedEnemyKindCount = 4;
         private const int MaximumFixedEnemiesPerSourceWindow = 2;
@@ -55,6 +55,9 @@ namespace WindowStrike.Simulation
         private readonly List<FixedEnemyRecord> _liveEnemies =
             new List<FixedEnemyRecord>();
 
+        private readonly HashSet<long> _visibleWindowIds = new HashSet<long>();
+        private readonly List<long> _cancelledIds = new List<long>();
+        private readonly List<float> _occupiedDesktopXs = new List<float>();
         private DesktopRuntime _desktop;
         private Camera _camera;
         private int _nextKind;
@@ -92,6 +95,7 @@ namespace WindowStrike.Simulation
             RemoveDestroyedEnemies();
 
             if (!NetworkServer.active
+                || !DesktopGameplaySession.IsPlaying
                 || battery0Prefab == null
                 || battery1Prefab == null
                 || enemy1Prefab == null
@@ -110,20 +114,15 @@ namespace WindowStrike.Simulation
                 return;
             }
 
-            if (_camera == null)
-            {
-                _camera = Camera.main;
-            }
-
-            if (_camera == null)
+            if (!DesktopRenderSurface.TryGetCamera(ref _camera))
             {
                 return;
             }
 
-            var visibleWindowIds = new HashSet<long>();
+            _visibleWindowIds.Clear();
             foreach (var platform in _desktop.Registry.Platforms)
             {
-                visibleWindowIds.Add(platform.WindowId);
+                _visibleWindowIds.Add(platform.WindowId);
                 _deploymentCountByWindow.TryGetValue(
                     platform.WindowId,
                     out var deploymentCount);
@@ -151,22 +150,25 @@ namespace WindowStrike.Simulation
 
                 if (Time.time >= deployAt)
                 {
+                    // Successful deployments remove this entry. Don't roll again every
+                    // frame while a player or another emplacement blocks the ledge.
+                    _deployAtByWindow[platform.WindowId] = Time.time + 0.5f;
                     TryDeploy(platform);
                 }
             }
 
-            var cancelledIds = new List<long>();
+            _cancelledIds.Clear();
             foreach (var pair in _deployAtByWindow)
             {
-                if (!visibleWindowIds.Contains(pair.Key))
+                if (!_visibleWindowIds.Contains(pair.Key))
                 {
-                    cancelledIds.Add(pair.Key);
+                    _cancelledIds.Add(pair.Key);
                 }
             }
 
-            for (var index = 0; index < cancelledIds.Count; index++)
+            for (var index = 0; index < _cancelledIds.Count; index++)
             {
-                _deployAtByWindow.Remove(cancelledIds[index]);
+                _deployAtByWindow.Remove(_cancelledIds[index]);
             }
         }
 
@@ -179,11 +181,11 @@ namespace WindowStrike.Simulation
             }
 
             var sourceEnemyCount = 0;
-            var occupiedDesktopXs = new List<float>(_liveEnemies.Count);
+            _occupiedDesktopXs.Clear();
             for (var index = 0; index < _liveEnemies.Count; index++)
             {
                 var record = _liveEnemies[index];
-                occupiedDesktopXs.Add(record.DesktopX);
+                _occupiedDesktopXs.Add(record.DesktopX);
                 if (record.SourceWindowId == platform.WindowId)
                 {
                     sourceEnemyCount++;
@@ -203,7 +205,7 @@ namespace WindowStrike.Simulation
             if (!FixedEnemyPlacementRules.TryChooseSpawnX(
                     platform.Bounds,
                     coordinateSpace.Width,
-                    occupiedDesktopXs,
+                    _occupiedDesktopXs,
                     FixedEnemyEdgePaddingPixels,
                     UnityEngine.Random.value,
                     out desktopX))
@@ -223,6 +225,16 @@ namespace WindowStrike.Simulation
             var position = _camera.ScreenToWorldPoint(
                 new Vector3(screenX, screenY, cameraDepth));
             position.z = 0f;
+
+            var player = DesktopGameplaySession.Player;
+            var spawn = player.RespawnPosition;
+            var actor = player.Position;
+            if (!FixedEnemyPlacementRules.IsClearOfPlayer(
+                    position.x - spawn.x, position.y - spawn.y,
+                    position.x - actor.x, position.y - actor.y))
+            {
+                return;
+            }
 
             var prefab = GetPrefab(kind);
             var enemy = Instantiate(prefab, position, Quaternion.identity);

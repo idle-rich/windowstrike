@@ -12,8 +12,6 @@ public class UIInput : MonoBehaviour
 
     public UnityEvent OnEscape { get; private set; } = new UnityEvent();
 
-    public UnityEvent OnSettings { get; } = new UnityEvent();
-
     public UnityEvent OnSelectLast { get; private set; } = new UnityEvent();
 
     public UnityEvent OnSelectNext { get; private set; } = new UnityEvent();
@@ -35,8 +33,6 @@ public class UIInput : MonoBehaviour
             OnSelectNext.Invoke();
         else if (keyboard.jKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame)
             OnConfirm.Invoke();
-        else if (keyboard.oKey.wasPressedThisFrame)
-            OnSettings.Invoke();
         else if (keyboard.kKey.wasPressedThisFrame)
             OnEscape.Invoke();
     }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
+using WindowStrike.RuntimeDesktop;
 
 namespace WindowStrike.Simulation
 {
@@ -8,7 +9,7 @@ namespace WindowStrike.Simulation
     /// Spawns the real Contra Enemy0 prefab from alternating upper corners.
     /// Enemy0's upstream AI, animator, death and water-fall behavior remain active.
     /// </summary>
-    public sealed class DesktopEnemySpawnerRuntime : MonoBehaviour
+    public sealed class DesktopEnemySpawnerRuntime : MonoBehaviour, IDesktopRoundReset
     {
         [SerializeField]
         private GameObject enemyPrefab;
@@ -66,18 +67,14 @@ namespace WindowStrike.Simulation
 
             if (enemyPrefab == null
                 || !NetworkServer.active
+                || !DesktopGameplaySession.IsPlaying
                 || Time.time < _nextSpawnAt
                 || _liveEnemies.Count >= maximumLiveEnemies)
             {
                 return;
             }
 
-            if (_camera == null)
-            {
-                _camera = Camera.main;
-            }
-
-            if (_camera == null)
+            if (!DesktopRenderSurface.TryGetCamera(ref _camera))
             {
                 return;
             }

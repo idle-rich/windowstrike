@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 using Mirror;
 using Modules.MessageSystem;
 using Contra.CheatCode;
+using WindowStrike.RuntimeDesktop;
 
 namespace Contra.Network
 {
@@ -90,7 +91,9 @@ namespace Contra.Network
         [ClientRpc]
         public void GameEnd(bool is_success)
         {
-            GameUI.Inst.GameEndUI(is_success);
+            // The desktop session has its own result overlay and replay flow.
+            if (!GameManager.UsesDesktopRoundFlow)
+                GameUI.Inst.GameEndUI(is_success);
             GameManager.Inst.GameEnd = true;
             if (!is_success)
                 SoundManager.Inst.Play(SoundManager.SoundType.BGM, "Fail", false);
@@ -188,9 +191,20 @@ namespace Contra.Network
             ThisPlayer.gameObject.SetActive(value);
         }
 
+        private void OnDestroy()
+        {
+            if (ReferenceEquals(P1, this))
+                P1 = null;
+            if (ReferenceEquals(P2, this))
+                P2 = null;
+        }
+
+        private bool CanReadInput => isOwned && !DesktopRuntimeProfile.IsPaused && ThisPlayer != null
+            && (!ThisPlayer.IsDead || !GameManager.UsesDesktopRoundFlow);
+
         public void _OnMove(InputAction.CallbackContext cbc)
         {
-            if (isOwned && PlayerControl)
+            if (CanReadInput && PlayerControl)
             {
                 if (cbc.performed)
                     _OnMoveCmd(cbc.ReadValue<Vector2>());
@@ -201,14 +215,16 @@ namespace Contra.Network
 
         public void _OnJump(InputAction.CallbackContext cbc)
         {
-            if (isOwned && PlayerControl && cbc.performed)
+            if (CanReadInput && PlayerControl && cbc.performed)
                 _OnJumpCmd(true);
         }
 
         public void _OnFire(InputAction.CallbackContext cbc)
         {
-            if (isOwned && cbc.performed)
+            if (CanReadInput && cbc.performed)
             {
+                if (GameManager.Inst.GameEnd && GameManager.UsesDesktopRoundFlow)
+                    return;
                 if (PlayerControl)
                     _OnFireCmd(true);
                 if (GameManager.Inst.GameEnd)

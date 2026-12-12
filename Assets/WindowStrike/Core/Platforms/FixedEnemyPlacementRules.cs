@@ -33,6 +33,18 @@ namespace WindowStrike.Platforms
             return Math.Max(0, screenWidth) * MinimumScreenWidthFraction;
         }
 
+        // Deltas from the actor's centre to the enemy's feet in world units.
+        // Reserve the entire fall from the respawn marker, not just its start.
+        public static bool IsClearOfPlayer(float spawnDx, float spawnDy, float playerDx, float playerDy)
+        {
+            const float horizontalClearance = 3.5f;
+            const float headroom = 1.5f;
+            const float enemyHeightWithMargin = 6f;
+            return (Math.Abs(spawnDx) >= horizontalClearance || spawnDy > headroom)
+                && (Math.Abs(playerDx) >= horizontalClearance
+                    || playerDy > headroom || playerDy < -enemyHeightWithMargin);
+        }
+
         public static bool CanAddToSourceWindow(
             int windowWidth,
             int screenWidth,

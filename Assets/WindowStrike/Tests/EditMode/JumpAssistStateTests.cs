@@ -63,6 +63,18 @@ namespace WindowStrike.Tests
         }
 
         [Test]
+        public void Pause_DiscardsBufferedPressButPreservesLedgeGrace()
+        {
+            var state = new JumpAssistState();
+            state.Tick(DeltaTime, false, true);
+            state.CancelBufferedJump();
+            Assert.That(state.Tick(DeltaTime, true, false), Is.False);
+
+            state.CancelBufferedJump();
+            Assert.That(state.Tick(DeltaTime, false, true), Is.True);
+        }
+
+        [Test]
         public void Reset_ClearsBufferedJump()
         {
             var state = new JumpAssistState();

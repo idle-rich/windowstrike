@@ -17,9 +17,9 @@ post-processing and transitions preserve transparency outside those elements.
   the resulting opportunity, lost support or blocked state. Offer a useful next
   action when no window is suitable. Teach the first useful window adjustment
   with one short prompt, then retire it when the player succeeds.
-- **Interrupt:** freeze simulation and audio together. Gate custom Update,
-  unscaled timers and input. Keep a visible resume action inside the safe area
-  and release mouse capture elsewhere. Never reactivate an unrelated app.
+- **Interrupt:** hide the entire game including HUD, effects and dialogs.
+  Leave just the compact resume control on the right inside the safe area.
+  Keep everything else click-through. Regaining focus alone must not resume.
 - **Return:** show the outcome, cause and next action. Match visible and
   clickable bounds. Make retry, resume and exit distinct. Clear stale controls,
   progress and temporary effects according to the reset contract.

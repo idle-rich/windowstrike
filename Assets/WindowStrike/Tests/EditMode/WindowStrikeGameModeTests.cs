@@ -5,6 +5,16 @@ namespace WindowStrike.Tests
 {
     public class WindowStrikeGameModeTests
     {
+        [TestCase(WindowStrikeGameMode.Hard, 0, 1)]
+        [TestCase(WindowStrikeGameMode.Classic, 2, 3)]
+        [TestCase(WindowStrikeGameMode.Classic, 1, 2)]
+        [TestCase(WindowStrikeGameMode.Classic, -1, 0)]
+        [TestCase(WindowStrikeGameMode.Cheat, 3, 0)]
+        public void RemainingLivesIncludesCurrentLife(WindowStrikeGameMode mode, int reserves, int expected)
+        {
+            Assert.AreEqual(expected, WindowStrikeModeRules.For(mode).RemainingLives(reserves));
+        }
+
         [Test]
         public void HardModeEndsAfterFirstDeath()
         {

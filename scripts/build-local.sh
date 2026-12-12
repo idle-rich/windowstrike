@@ -22,6 +22,7 @@ Environment:
   UNITY_EDITOR   Path to the Unity editor binary
   DOTNET         Path to dotnet (default: dotnet); skipped if unavailable
   GH_REPO        GitHub repository (default: idle-rich/windowstrike)
+  WINDOWSTRIKE_MAC_SIGN_IDENTITY  Keychain signing fingerprint (required for --release)
 EOF
 }
 
@@ -59,6 +60,15 @@ done
 }
 
 cd "$ROOT"
+
+if [[ "$RELEASE" == 1 ]]; then
+  export WINDOWSTRIKE_REQUIRE_MAC_SIGNING=1
+  if [[ ! "${WINDOWSTRIKE_MAC_SIGN_IDENTITY:-}" =~ ^[[:xdigit:]]{40}$ ]] ||
+    ! security find-identity -v -p codesigning | grep -iqF "$WINDOWSTRIKE_MAC_SIGN_IDENTITY"; then
+    echo "A release needs a signing identity in the publisher's keychain. See docs/building.md." >&2
+    exit 1
+  fi
+fi
 
 if [[ "$CLEAN" == 1 ]]; then
   echo "Removing Library/ and Builds/ for a clean build..."
@@ -109,7 +119,7 @@ WindowStrike $VERSION — desktop-native single-screen action game prototype.
 
 ## Downloads
 
-- \`$MAC_ARCHIVE\` — extract and open \`WindowStrike.app\`. The app is ad-hoc signed, not notarized; on first launch use right-click → Open, or System Settings → Privacy & Security → Open Anyway.
+- \`$MAC_ARCHIVE\` — extract and open \`WindowStrike.app\`. The app is certificate-signed but not notarized. Focus-based pause requires no Accessibility setup.
 - \`$WIN_ARCHIVE\` — extract and run \`Windows/WindowStrike.exe\`. Windows 11 real-machine validation is still pending; treat it as a preview.
 - \`SHA256SUMS.txt\` — verify the downloads.
 

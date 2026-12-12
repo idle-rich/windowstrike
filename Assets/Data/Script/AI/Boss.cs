@@ -44,16 +44,16 @@ namespace Contra.AI
                 enter: (x) =>
                 {
                     x.Attached_FSM.Controller.Block();
-                    DOVirtual.DelayedCall(1, () => x.Attached_FSM.Controller.CancelBlock());
+                    DOVirtual.DelayedCall(1, _FSMC.CancelBlock, false).SetLink(gameObject, LinkBehaviour.KillOnDisable);
                 },
-                exit: (x) => _LeftGun.Fire());
+                exit: (x) => { if (_HP > 0) _LeftGun.Fire(); });
             fsm.AddState("RightFire",
                 enter: (x) =>
                 {
                     x.Attached_FSM.Controller.Block();
-                    DOVirtual.DelayedCall(1, () => x.Attached_FSM.Controller.CancelBlock());
+                    DOVirtual.DelayedCall(1, _FSMC.CancelBlock, false).SetLink(gameObject, LinkBehaviour.KillOnDisable);
                 },
-                exit: (x) => _RightGun.Fire());
+                exit: (x) => { if (_HP > 0) _RightGun.Fire(); });
             fsm.AddState("Broken",
                 enter: (x) =>
                 {
@@ -66,14 +66,16 @@ namespace Contra.AI
                 });
 
             fsm.SetBeginPath("Sleep", (x) => GameManager.Inst.Started);
+            // A stationary player can defeat this target without approaching it.
+            fsm.AddTransferPath("Sleep", "Broken", x => Time.timeScale > 0f && _HP == 0);
+            fsm.AddTransferPath("LeftFire", "Broken", x => Time.timeScale > 0f && _HP == 0);
+            fsm.AddTransferPath("RightFire", "Broken", x => Time.timeScale > 0f && _HP == 0);
             fsm.AddTransferPath("Sleep", "LeftFire",
-                cond: (x) => transform.position.x - Player.ClosestAliveOne(transform.position).transform.position.x < 30,
+                cond: (x) => Time.timeScale > 0f && transform.position.x - Player.ClosestAliveOne(transform.position).transform.position.x < 30,
                 transfer: (x) => NetPlayer.P1.PlaySound(SoundManager.SoundType.Other, "Boss", false));
-            fsm.AddTransferPath("LeftFire", "RightFire", FSM.ALWAYS);
-            fsm.AddTransferPath("RightFire", "LeftFire", FSM.ALWAYS);
-            fsm.AddTransferPath("LeftFire", "Broken", FSM.MANUAL);
-            fsm.AddTransferPath("RightFire", "Broken", FSM.MANUAL);
-            fsm.AddTransferPath("Broken", "Dead", FSM.ALWAYS);
+            fsm.AddTransferPath("LeftFire", "RightFire", x => Time.timeScale > 0f);
+            fsm.AddTransferPath("RightFire", "LeftFire", x => Time.timeScale > 0f);
+            fsm.AddTransferPath("Broken", "Dead", x => Time.timeScale > 0f);
 
             if (NetworkServer.active)
                 _FSMC.Run();
@@ -86,14 +88,14 @@ namespace Contra.AI
             if (_HP != 0 && collision.gameObject.layer == LayerMask.NameToLayer("PlayerBullet"))
             {
                 NetPlayer.P1.PlaySound(SoundManager.SoundType.Effect, "Effect1", false);
-                if (--_HP == 0)
-                    _FSMC.StateTransfer("Broken");
+                _HP--;
             }
         }
 
         private void OnDestroy()
         {
-            if (FSMManager.Inst != null)
+            _FSMC?.CancelBlock();
+            if (_FSMC != null && FSMManager.Inst != null)
                 FSMManager.Inst.UnRegistFSMC(_FSMC);
         }
 
@@ -109,8 +111,8 @@ namespace Contra.AI
             if (NetworkServer.active)
                 _FSMC.Block();
 
-            Sequence sq = DOTween.Sequence();
-            sq.Append(DOVirtual.DelayedCall(0.3f, () =>
+            Sequence sq = DOTween.Sequence().SetUpdate(false).SetLink(gameObject, LinkBehaviour.KillOnDisable);
+            sq.AppendInterval(0.3f).AppendCallback(() =>
             {
                 Transform brk0 = transform.Find("Broken0");
                 Transform brk1 = transform.Find("Broken1");
@@ -120,8 +122,8 @@ namespace Contra.AI
 
                 EffectManager.Inst.PlayEffect("Boom0", brk0.transform.position);
                 EffectManager.Inst.PlayEffect("Boom0", brk1.transform.position);
-            }));
-            sq.Append(DOVirtual.DelayedCall(0.3f, () =>
+            });
+            sq.AppendInterval(0.3f).AppendCallback(() =>
             {
                 Transform brk0 = transform.Find("Broken2");
                 Transform brk1 = transform.Find("Broken3");
@@ -131,8 +133,8 @@ namespace Contra.AI
 
                 EffectManager.Inst.PlayEffect("Boom0", brk0.transform.position);
                 EffectManager.Inst.PlayEffect("Boom0", brk1.transform.position);
-            }));
-            sq.Append(DOVirtual.DelayedCall(0.3f, () =>
+            });
+            sq.AppendInterval(0.3f).AppendCallback(() =>
             {
                 Transform brk0 = transform.Find("Broken4");
                 Transform brk1 = transform.Find("Broken5");
@@ -142,8 +144,8 @@ namespace Contra.AI
 
                 EffectManager.Inst.PlayEffect("Boom0", brk0.transform.position);
                 EffectManager.Inst.PlayEffect("Boom0", brk1.transform.position);
-            }));
-            sq.Append(DOVirtual.DelayedCall(0.3f, () =>
+            });
+            sq.AppendInterval(0.3f).AppendCallback(() =>
             {
                 Transform brk0 = transform.Find("Broken6");
                 Transform brk1 = transform.Find("Broken7");
@@ -153,9 +155,8 @@ namespace Contra.AI
 
                 EffectManager.Inst.PlayEffect("Boom0", brk0.transform.position);
                 EffectManager.Inst.PlayEffect("Boom0", brk1.transform.position);
-            }));
-            sq.Append(DOVirtual.DelayedCall(0.5f, null));
-            sq.onComplete = () => _FSMC.CancelBlock();
+            });
+            sq.AppendInterval(0.5f).OnComplete(_FSMC.CancelBlock);
 
             _LeftGun.Broken();
             _RightGun.Broken();
@@ -183,7 +184,10 @@ namespace Contra.AI
             if (NetworkServer.active)
             {
                 GameMessage gm = new GameMessage { Type = 2 };
-                MessageManager.Inst.Send("GameManager", ref gm);
+                if (GameManager.UsesDesktopRoundFlow)
+                    MessageManager.Inst.SendNoCache("GameManager", ref gm);
+                else
+                    MessageManager.Inst.Send("GameManager", ref gm);
             }
         }
     }

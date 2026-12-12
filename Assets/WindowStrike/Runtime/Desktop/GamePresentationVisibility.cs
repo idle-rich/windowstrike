@@ -4,8 +4,8 @@ using UnityEngine;
 namespace WindowStrike.RuntimeDesktop
 {
     /// <summary>
-    /// Hides and restores the Unity-drawn game while desktop text input owns
-    /// focus. Only objects that were enabled by the game are restored.
+    /// Hides and restores the Unity-drawn game during a desktop pause.
+    /// Only objects that were enabled by the game are restored.
     /// </summary>
     public sealed class GamePresentationVisibility
     {

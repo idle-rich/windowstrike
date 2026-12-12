@@ -11,13 +11,22 @@ using Modules.MessageSystem;
 using Modules.Utility;
 using Modules.FSM;
 using Contra.Network;
+using Contra.Bullets;
 using WindowStrike.Gameplay;
+using WindowStrike.RuntimeDesktop;
 using static UnityEngine.Rendering.DebugUI;
 
 namespace Contra
 {
-    public class Player : NetworkBehaviour
+    public class Player : NetworkBehaviour, IDesktopPlayer
     {
+        private int _mailboxId = -1;
+
+        Vector3 IDesktopPlayer.Position => transform.position;
+        private Vector3 RespawnPosition => GameManager.SpawnPosition(PID == 2 ? "P2SpawnPos" : "P1SpawnPos");
+        Vector3 IDesktopPlayer.RespawnPosition => RespawnPosition;
+        bool IDesktopPlayer.CanControl => isActiveAndEnabled && !IsDead && NPlayer != null && NPlayer.PlayerControl;
+
         //P1的颜色（蓝）
         private static readonly Color _P1Color = new Color(64f / 255, 64f / 255, 1);
 
@@ -171,6 +180,7 @@ namespace Contra
         private Animator _Anim;
 
         private NetworkAnimator _NetAnim;
+        private bool _localDesktopAnimation;
 
         private Rigidbody2D _Rgdb;
 
@@ -196,7 +206,14 @@ namespace Contra
         private void Awake()
         {
             _Anim = transform.Find("Sprite").GetComponent<Animator>();
-            _NetAnim = transform.Find("Sprite").GetComponent<NetworkAnimator>();
+            _NetAnim = _Anim.GetComponent<NetworkAnimator>();
+            // A solo host shares the server's Animator. Echoing state changes back
+            // through Mirror can replay two outdated poses on alternating frames.
+            _localDesktopAnimation = GameManager.UsesDesktopRoundFlow
+                && GameManager.Inst.IsHostMode && !GameManager.Inst.IsTwoPlayers;
+            if (_localDesktopAnimation)
+                _NetAnim.enabled = false;
+
             _Rgdb = GetComponent<Rigidbody2D>();
             _FootCollider = transform.Find("Foot").GetComponent<BoxCollider2D>();
 
@@ -231,12 +248,12 @@ namespace Contra
             if (P1 == this)
             {
                 GetComponentInChildren<SpriteRenderer>().material.SetColor("_Color0", _P1Color);
-                MessageManager.Inst.Regist("P1");
+                _mailboxId = MessageManager.Inst.Regist("P1");
             }
             else if (P2 == this)
             {
                 GetComponentInChildren<SpriteRenderer>().material.SetColor("_Color0", _P2Color);
-                MessageManager.Inst.Regist("P2");
+                _mailboxId = MessageManager.Inst.Regist("P2");
             }
 
             _FSMC = new FSM_Controller();
@@ -279,7 +296,7 @@ namespace Contra
                     {
                         _VelocityVec.y = GlobalData.Inst.PlayerJumpSpeed;
                         _JumpingPending = true;
-                        _AnimTrigger("Jump");
+                        TriggerAnimation("Jump");
                     }
 
                     /*if (GameManager.Inst.IsTwoPlayers)
@@ -331,7 +348,7 @@ namespace Contra
                         fire_pos.x *= transform.eulerAngles.y < 90 ? 1 : -1;
 
                         if (Gun.Fire((Vector2)transform.position + fire_pos, face_to))
-                            _NetAnim.SetTrigger("Fire");
+                            TriggerAnimation("Fire");
                     }
                 });
             fsm.AddState("FallingInWater");
@@ -343,7 +360,16 @@ namespace Contra
                 {
                     _Anim.SetBool("IsOnGround", false);
                     _Anim.SetBool("IsInWater", false);
-                    _AnimTrigger("Jump");
+                    if (GameManager.UsesDesktopRoundFlow)
+                    {
+                        // A new life starts in mid-air. Dead has an exit-time gate
+                        // which can otherwise retain its last frame through the drop.
+                        _Anim.ResetTrigger("Fire");
+                        _Anim.ResetTrigger("Jump");
+                        _Anim.Play("Base Layer.Jump", 0, 0f);
+                    }
+                    else
+                        TriggerAnimation("Jump");
                     IsOnGround = false;
                     IsInWater = false;
                     IsOnBank = false;
@@ -353,14 +379,14 @@ namespace Contra
                     if (NetworkServer.active)
                     {
                         NPlayer.SetInvincible(true);
-                        DOVirtual.DelayedCall(3, () => NPlayer.SetInvincible(false)).SetId(this);
+                        DOVirtual.DelayedCall(3, () => NPlayer.SetInvincible(false), false).SetId(this);
                     }
                 });
             fsm.AddTransferPath("Common", "FallingInWater",
                 cond: (x) => IsOnBank && !IsOnGround && !IsInWater,
                 transfer: (x) =>
                 {
-                    _AnimTrigger("FallingInWater");
+                    TriggerAnimation("FallingInWater");
                     _Rgdb.velocity = Vector2.zero;
                 });
             fsm.AddTransferPath("FallingInWater", "Common",
@@ -370,7 +396,7 @@ namespace Contra
                 cond: (x) => IsOnBank && IsInWater,
                 transfer: (x) =>
                 {
-                    _AnimTrigger("OnBank");
+                    TriggerAnimation("OnBank");
                     _Rgdb.velocity = Vector2.zero;
                 });
             fsm.AddTransferPath("Banking", "Common",
@@ -378,7 +404,7 @@ namespace Contra
 
             //int id = PID == 1 ? MsgID.Player0 : MsgID.Player1;
             //Msg0==1，上岸
-            MessageManager.Inst.CreateFilter(PID == 1 ? "P1" : "P2",
+            MessageManager.Inst.CreateFilter(_mailboxId,
                 (in GameMessage x) => x.Msg0.Int == 1,
                 (in GameMessage x) =>
                 {
@@ -393,7 +419,7 @@ namespace Contra
                 });
 
             //Msg0==2，跳水动画第2个关键帧
-            MessageManager.Inst.CreateFilter(PID == 1 ? "P1" : "P2",
+            MessageManager.Inst.CreateFilter(_mailboxId,
                 (in GameMessage x) => x.Msg0.Int == 2,
                 (in GameMessage x) =>
                 {
@@ -410,9 +436,33 @@ namespace Contra
                 _FSMC.Run();
         }
 
+        private void LateUpdate()
+        {
+            // FixedUpdate stops while paused; key-up events are intentionally
+            // ignored. Flush pending commands before physics can run again.
+            if (DesktopRuntimeProfile.IsPaused)
+                ClearPendingInput();
+        }
+
+        private void ClearPendingInput()
+        {
+            MoveValue = Vector2.zero;
+            _JumpTrigger = false;
+            _FireTrigger = false;
+            _jumpAssist.CancelBufferedJump();
+        }
+
+        internal void FinishDesktopCombat()
+        {
+            // No further contacts or movement during the victory delay/result.
+            ClearPendingInput();
+            _FSMC.Stop();
+            _Rgdb.simulated = false;
+        }
+
         void FixedUpdate()
         {
-            if (NetworkServer.active)
+            if (NetworkServer.active && _Rgdb.simulated && !IsDead)
             {
                 IsOnGround = _FootCollider.IsTouchingLayers(1 << LayerMask.NameToLayer("Ground"));
                 IsInWater = _FootCollider.IsTouchingLayers(1 << LayerMask.NameToLayer("WaterGround"));
@@ -443,7 +493,7 @@ namespace Contra
                 };
 
                 //下落死亡
-                if (_FootCollider.transform.position.y < -15 && !IsDead)
+                if (_FootCollider.transform.position.y < -15)
                     _Dead();
 
                 _Anim.SetFloat("View", MoveValue.y);
@@ -455,7 +505,7 @@ namespace Contra
 
         private void OnTriggerEnter2D(Collider2D collision)
         {
-            if (IsDead)
+            if (IsDead || !_Rgdb.simulated)
                 return;
             if (collision.gameObject.layer == LayerMask.NameToLayer("Ammo"))
             {
@@ -489,6 +539,43 @@ namespace Contra
         [Server]
         private void _Rebirth()
         {
+            // Automatic respawn and Retry must both be below the boss timer's
+            // halfway threshold. Only Retry replenishes the reserve lives.
+            Vector2 spawn = GameManager.UsesDesktopRoundFlow
+                ? (Vector2)RespawnPosition
+                : FindRebirthDrop();
+
+            SetLifeActive(true);
+            _Rgdb.position = spawn;
+            transform.position = spawn;
+            _VelocityVec = Vector2.zero;
+            _Rgdb.velocity = Vector2.zero;
+            _Anim.SetBool("Dead", false);
+            ClearPendingInput();
+            _JumpingPending = false;
+            IsJumping = false;
+            _jumpAssist.Reset();
+            Physics2D.SyncTransforms();
+            _FSMC.Run();
+            // Respawn may be called after this frame's Animator evaluation.
+            // Sample the restored pose before rendering the first new frame.
+            if (GameManager.UsesDesktopRoundFlow && _Anim.isActiveAndEnabled)
+                _Anim.Update(0f);
+            IsDead = false;
+        }
+
+        private void SetLifeActive(bool active)
+        {
+            // On a solo host an RPC is delivered next frame. A queued death
+            // callback must not disable the animator after a same-frame Retry.
+            if (GameManager.UsesDesktopRoundFlow)
+                gameObject.SetActive(active);
+            else
+                NPlayer.SetPlayerActive(active);
+        }
+
+        private Vector2 FindRebirthDrop()
+        {
             // Find a safe spawn column. WindowStrike's screen-bottom floor and
             // window platforms are static colliders, so a valid hit does not
             // necessarily have a Rigidbody2D. Checking RaycastHit2D.rigidbody
@@ -520,14 +607,7 @@ namespace Contra
             if (!foundGround)
                 Debug.LogWarning("No Ground collider found for respawn; using the current X position.");
 
-            //重生
-            NPlayer.SetPlayerActive(true);
-            transform.position = new Vector3(spawnX, 20);
-            _Rgdb.velocity = Vector2.zero;
-            _Anim.SetBool("Dead", false);
-            _FSMC.Run();
-
-            IsDead = false;
+            return new Vector2(spawnX, 20f);
         }
 
         /// <summary>
@@ -545,29 +625,19 @@ namespace Contra
             DOTween.Kill(this);
             GameManager.Inst.ResetWindowStrikeBattlefieldView();
 
-            var spawnMarkerName = PID == 2 ? "P2SpawnPos" : "P1SpawnPos";
-            var spawnMarker = GameObject.Find(spawnMarkerName);
+            // Snapshot first: destroying a Mirror object mutates spawned.
+            var ammoLayer = LayerMask.NameToLayer("Ammo");
+            foreach (var item in NetworkServer.spawned.Values.ToArray())
+            {
+                if (item == null || item.sceneId != 0 || item.gameObject.scene != gameObject.scene)
+                    continue;
+                if (item.gameObject.layer == ammoLayer || item.TryGetComponent<Bullet>(out _))
+                    NetworkServer.Destroy(item.gameObject);
+            }
 
             LifeCount = WindowStrikeRunSettings.CurrentRules.InitialReserveLives;
             _Rebirth();
 
-            // A Retry is a fresh attempt, so restore the initial spawn marker
-            // rather than allowing the generic Contra rebirth drop from y=20
-            // to accidentally start the upper-half boss survival clock.
-            if (spawnMarker != null)
-            {
-                var spawnPosition = (Vector2)spawnMarker.transform.position;
-                _Rgdb.position = spawnPosition;
-                transform.position = spawnPosition;
-                _Rgdb.velocity = Vector2.zero;
-                Physics2D.SyncTransforms();
-            }
-
-            MoveValue = Vector2.zero;
-            _JumpTrigger = false;
-            _FireTrigger = false;
-            _JumpingPending = false;
-            _jumpAssist.Reset();
             if (NPlayer != null)
                 NPlayer.PlayerControl = true;
             CanRebirth = true;
@@ -599,11 +669,12 @@ namespace Contra
             _BodyCollider3.enabled = false;
             IsDead = true;
             CanRebirth = false;
+            ClearPendingInput();
             _FSMC.Stop();
             _LostLife();
             NetPlayer.P1.PlaySound(SoundManager.SoundType.Other, "Dead", false);
 
-            //死亡后3s内无法借命
+            // Follow the gameplay clock so a desktop pause also suspends respawn.
             DOVirtual.DelayedCall(3, () =>
             {
                 if (!IsDead)
@@ -613,10 +684,20 @@ namespace Contra
                     _Rebirth();
                 else
                 {
-                    NPlayer.SetPlayerActive(false);
+                    SetLifeActive(false);
                 }
                 CanRebirth = true;
-            }).SetId(this);
+            }, false).SetId(this);
+        }
+
+        private void TriggerAnimation(string name)
+        {
+            if (_localDesktopAnimation)
+                _Anim.SetTrigger(name);
+            else if (name == "Fire")
+                _NetAnim.SetTrigger(name);
+            else
+                _AnimTrigger(name);
         }
 
         [ClientRpc]
@@ -629,7 +710,6 @@ namespace Contra
         private void _LostLife()
         {
             LifeCount = WindowStrikeRunSettings.CurrentRules.ApplyLifeLoss(LifeCount);
-            GameUI.Inst.SetLifeCount(PID, LifeCount);
         }
 
         [Server]
@@ -665,9 +745,15 @@ namespace Contra
         private void OnDestroy()
         {
             DOTween.Kill(this);
-            if (FSMManager.Inst != null)
+            if (_FSMC != null && FSMManager.Inst != null)
                 FSMManager.Inst.UnRegistFSMC(_FSMC);
+            if (_mailboxId >= 0 && MessageManager.Inst != null)
+                MessageManager.Inst.UnRegist(_mailboxId);
 
+            if (ReferenceEquals(P1, this))
+                P1 = null;
+            if (ReferenceEquals(P2, this))
+                P2 = null;
         }
     }
 }

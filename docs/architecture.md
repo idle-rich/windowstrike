@@ -25,7 +25,7 @@ flowchart LR
 | --- | --- | --- |
 | Core | `Assets/WindowStrike/Core` | Pure C#: snapshots, coordinate mapping, filtering, platform rules, placement, game modes. No UnityEngine/Win32. |
 | Runtime | `Assets/WindowStrike/Runtime` | Unity behaviours and platform adapters: macOS CoreGraphics, Windows User32/DWM, overlay window, input, pause, round/enemy/Boss flow. |
-| Tests | `Assets/WindowStrike/Tests/EditMode` | Pure-logic NUnit tests. |
+| Tests | `Assets/WindowStrike/Tests` | `EditMode` runs in .NET or Unity. `Runtime` requires the Unity EditMode runner for object lifetime tests. |
 | Editor | `Assets/WindowStrike/Editor` | Build scripts and prototype scene generation. |
 | Upstream/reference | `Assets/Data`, `Assets/Scenes`, `Assets/Mirror` | Internal-reference baseline; not cleared for public release. |
 
@@ -40,6 +40,22 @@ flowchart LR
 See [docs/architecture/windowstrike.md](architecture/windowstrike.md) for the
 detailed internal design and [PRIVACY.md](../PRIVACY.md) for the read boundary.
 
+## Gameplay boundary
+
+The persistent `GameManager` binds an `IDesktopSession` once. Its player
+property resolves the current local actor; the runtime never searches the
+scene for a player by class name. A dead, disabled player can still receive
+Retry. Destroyed actors return null, and late cleanup from a previous owner
+cannot unbind its replacement.
+
+`WindowStrikeModeRules.ResolveState` derives one `GameSessionState` from
+the actor, remaining lives and result. Background input and spawn scheduling
+require Playing and a visible game. Pausing does not overwrite the outcome.
+The two native key readers share the same edge detection and release logic.
+The desktop dialog owns Retry and Play Again. Retry resets the sibling
+`IDesktopRoundReset` components and revives the actor in place; Play Again
+re-enters the scene through the session.
+
 ## Build and release
 
 - [`build-desktop.yml`](../.github/workflows/build-desktop.yml) coordinates
@@ -50,11 +66,8 @@ detailed internal design and [PRIVACY.md](../PRIVACY.md) for the read boundary.
 
 ## Known architecture debt
 
-- The runtime still references Mirror and binds to `Contra.Player` through
-  reflection.
-- macOS and Windows control/input runtimes duplicate significant code.
-- Gameplay timings and limits are hardcoded.
-- The documented `GameSessionState` is not yet an explicit type.
+- Spawning and destruction in the runtime still depend on Mirror.
+- Gameplay timings and limits are split between constants and serialized fields.
 - Windows 11 real-machine validation is incomplete.
 
 These are tracked in
