@@ -2,6 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Threading;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace WindowStrike.RuntimeDesktop
 {
@@ -38,6 +39,7 @@ namespace WindowStrike.RuntimeDesktop
         private uint _resumeMouseDownCount;
         private int _pendingEscapeHotKeyPresses;
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        private bool _escapeHotKeyAttempted;
         private bool _escapeHotKeyRegistered;
         private IntPtr _escapeHotKeyReference;
         private IntPtr _escapeEventHandlerReference;
@@ -45,18 +47,6 @@ namespace WindowStrike.RuntimeDesktop
 #endif
 
         protected override RuntimePlatform PlayerPlatform => RuntimePlatform.OSXPlayer;
-
-        protected override void OnEnable()
-        {
-            base.OnEnable();
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            RegisterEscapeHotKey();
-            if (!MacOsTextInputFocusDetector.IsAuthorized())
-            {
-                Debug.Log("WindowStrike: auto-pause needs Accessibility. Use Esc to pause manually.");
-            }
-#endif
-        }
 
         protected override void OnDisable()
         {
@@ -80,6 +70,17 @@ namespace WindowStrike.RuntimeDesktop
         protected override bool WasEscapePressed()
         {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            // Don't register a global key for a foreground-only simulator.
+            if (!_escapeHotKeyAttempted)
+            {
+                _escapeHotKeyAttempted = true;
+                RegisterEscapeHotKey();
+                if (!MacOsTextInputFocusDetector.IsAuthorized())
+                {
+                    Debug.Log("WindowStrike: auto-pause needs Accessibility. Use Esc to pause manually.");
+                }
+            }
+
             if (_escapeHotKeyRegistered)
             {
                 return Interlocked.Exchange(
@@ -89,8 +90,7 @@ namespace WindowStrike.RuntimeDesktop
 #endif
 
             var escapeIsDown = IsKeyDown(KeyEscape);
-            var pressed = Input.GetKeyDown(KeyCode.Escape)
-                || (escapeIsDown && !_escapeWasDown);
+            var pressed = !_escapeWasDown && (escapeIsDown || Input.GetKeyDown(KeyCode.Escape));
             _escapeWasDown = escapeIsDown;
             return pressed;
         }
@@ -193,6 +193,7 @@ namespace WindowStrike.RuntimeDesktop
                 _escapeEventHandlerReference = IntPtr.Zero;
             }
 
+            _escapeHotKeyAttempted = false;
             _escapeHotKeyRegistered = false;
             _escapeEventHandler = null;
             Interlocked.Exchange(ref _pendingEscapeHotKeyPresses, 0);
@@ -233,6 +234,20 @@ namespace WindowStrike.RuntimeDesktop
             return false;
 #endif
         }
+
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        internal static bool ShortcutHeld(Key key) => key switch
+        {
+            Key.F8 => IsKeyDown(100),
+            Key.F9 => IsKeyDown(101),
+            Key.F10 => IsKeyDown(109),
+            Key.P => IsKeyDown(35),
+            Key.Enter => IsKeyDown(36),
+            Key.NumpadEnter => IsKeyDown(76),
+            Key.R => IsKeyDown(KeyR),
+            _ => false
+        };
+#endif
 
         private static bool IsKeyDown(ushort keyCode)
         {

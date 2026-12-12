@@ -155,6 +155,9 @@ namespace WindowStrike.Simulation
 
                 if (Time.time >= deployAt)
                 {
+                    // Successful deployments remove this entry. Don't roll again every
+                    // frame while a player or another emplacement blocks the ledge.
+                    _deployAtByWindow[platform.WindowId] = Time.time + 0.5f;
                     TryDeploy(platform);
                 }
             }
@@ -227,6 +230,16 @@ namespace WindowStrike.Simulation
             var position = _camera.ScreenToWorldPoint(
                 new Vector3(screenX, screenY, cameraDepth));
             position.z = 0f;
+
+            var player = DesktopGameplaySession.Player;
+            var spawn = player.RespawnPosition;
+            var actor = player.Position;
+            if (!FixedEnemyPlacementRules.IsClearOfPlayer(
+                    position.x - spawn.x, position.y - spawn.y,
+                    position.x - actor.x, position.y - actor.y))
+            {
+                return;
+            }
 
             var prefab = GetPrefab(kind);
             var enemy = Instantiate(prefab, position, Quaternion.identity);

@@ -70,12 +70,8 @@ namespace WindowStrike.RuntimeDesktop
         private long _originalStyle;
         private long _originalExStyle;
         private bool _hasOriginalWindowState;
-        private bool _clickThrough = true;
-        private bool _pointerRegionInteractive;
         private bool _hasLoggedStyleError;
         private float _nextOverlayRefreshAt;
-
-        public bool ClickThrough => _clickThrough;
 
         public override bool IsReady => _window != IntPtr.Zero;
 
@@ -142,48 +138,21 @@ namespace WindowStrike.RuntimeDesktop
                     + OverlayRefreshIntervalSeconds;
             }
 
-            if (!RegionOnly && Input.GetKeyDown(KeyCode.F9))
-            {
-                SetClickThrough(!_clickThrough);
-            }
+            CheckPassthroughShortcut();
 #endif
         }
 
-        public override void SetInteractionRequired(bool required)
+        protected override void FocusInteractiveWindow()
         {
-            SetClickThrough(!required);
-        }
-
-        public void SetClickThrough(bool clickThrough)
-        {
-            _clickThrough = clickThrough;
-            ApplyMousePassthrough();
-            if (!clickThrough)
-            {
-                ActivateGameWindow();
-            }
-        }
-
-        public override void SetPointerRegionInteractive(bool interactive)
-        {
-            if (_pointerRegionInteractive == interactive)
-            {
-                return;
-            }
-
-            _pointerRegionInteractive = interactive;
-            ApplyMousePassthrough();
+            ActivateGameWindow();
         }
 
         public override void ResumeKeyboardControl()
         {
-            var previousClickThrough = _clickThrough;
-            _pointerRegionInteractive = false;
-            _clickThrough = false;
-            ApplyMousePassthrough();
+            // The foreground request needs a temporarily activatable window.
+            SetPointerRegionInteractive(true);
             ActivateGameWindow();
-            _clickThrough = previousClickThrough;
-            ApplyMousePassthrough();
+            SetPointerRegionInteractive(false);
         }
 
         public override bool IsGlobalPointerInside(Rect unityTopLeftRect)
@@ -228,7 +197,7 @@ namespace WindowStrike.RuntimeDesktop
             Debug.Log(
                 $"WindowStrike Windows overlay configured: " +
                 $"{GetSystemMetrics(SmCxScreen)}x{GetSystemMetrics(SmCyScreen)}, " +
-                $"click-through={_clickThrough}.");
+                $"click-through={ClickThrough}.");
         }
 
         private void ApplyOverlayWindowState()
@@ -275,7 +244,7 @@ namespace WindowStrike.RuntimeDesktop
             var exStyle = ReadWindowLong(_window, GwlExStyle);
             exStyle |= WsExLayered | WsExToolWindow;
             exStyle &= ~WsExAppWindow;
-            if ((_clickThrough || RegionOnly) && !_pointerRegionInteractive)
+            if (ClickThrough)
             {
                 exStyle |= WsExTransparent | WsExNoActivate;
             }

@@ -199,7 +199,8 @@ namespace Contra.Network
                 P2 = null;
         }
 
-        private bool CanReadInput => isOwned && !DesktopRuntimeProfile.IsPaused && ThisPlayer != null;
+        private bool CanReadInput => isOwned && !DesktopRuntimeProfile.IsPaused && ThisPlayer != null
+            && (!ThisPlayer.IsDead || !GameManager.UsesDesktopRoundFlow);
 
         public void _OnMove(InputAction.CallbackContext cbc)
         {

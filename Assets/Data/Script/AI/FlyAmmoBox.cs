@@ -82,7 +82,8 @@ namespace Contra.AI
 
         private void OnBecameInvisible()
         {
-            if (NetworkServer.active && Player.P1 != null)
+            // Hiding the desktop presentation also disables renderers.
+            if (!DesktopRuntimeProfile.IsPaused && NetworkServer.active && Player.P1 != null)
             {
                 if (transform.position.x > Player.P1.transform.position.x)
                     NetworkServer.Destroy(gameObject);

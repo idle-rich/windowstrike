@@ -37,7 +37,7 @@ namespace Contra.AI
         // Update is called once per frame
         void Update()
         {
-            if (!NetworkServer.active)
+            if (!NetworkServer.active || Time.timeScale == 0f)
                 return;
 
             if (_IsDying)
@@ -65,13 +65,13 @@ namespace Contra.AI
                     dir = dir == Vector3.zero ? Vector3.left : dir;
 
                     Bullet.Spawn("Enemy", transform.position + new Vector3(FirePos.x * -dir.x, FirePos.y), dir);
-                }).SetLink(gameObject);
+                }, false).SetId(this).SetLink(gameObject, LinkBehaviour.KillOnDisable);
                 DOVirtual.DelayedCall(2, () =>
                 {
                     _Cldr2D.enabled = false;
                     _Anim.SetBool("IsAppearing", false);
-                    DOVirtual.DelayedCall(2, () => _IsInCD = false);
-                }).SetLink(gameObject);
+                }, false).SetId(this).SetLink(gameObject, LinkBehaviour.KillOnDisable);
+                DOVirtual.DelayedCall(4, () => _IsInCD = false, false).SetId(this).SetLink(gameObject, LinkBehaviour.KillOnDisable);
             }
         }
 
@@ -90,6 +90,7 @@ namespace Contra.AI
             if (NetworkServer.active && collision.gameObject.layer == LayerMask.NameToLayer("PlayerBullet"))
             {
                 _IsDying = true;
+                DOTween.Kill(this);
                 _Cldr2D.enabled = false;
                 _Rdg2D.velocity = Vector3.up * 6f;
                 _Rdg2D.gravityScale = 1;

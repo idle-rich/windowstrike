@@ -12,6 +12,9 @@ focus metadata; it does not read window contents.
   role, subrole, and whether the selected-text range is settable. This is used
   only to decide whether to pause for text input.
 - Action keys: `A/D/W/S/J/K`, `Esc`, `Control+Option+R`.
+- While the app is focused, macOS key-state fallback for `F8/F9/F10`,
+  simulator `P`, and result dialog `R` and Return/keypad Enter. These keys
+  are not registered as global shortcuts.
 - No window titles, text values, selections, screenshots, file contents, or key
   history.
 

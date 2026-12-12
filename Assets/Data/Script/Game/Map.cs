@@ -40,7 +40,7 @@ namespace Contra
                 {
                     int layer = 1 << LayerMask.NameToLayer(x.Msg0.Int == 1 ? "Player0Foot" : "Player1Foot");
                     Platform.colliderMask &= ~layer;
-                    DOVirtual.DelayedCall(0.3f, () => Platform.colliderMask |= layer);
+                    DOVirtual.DelayedCall(0.3f, () => Platform.colliderMask |= layer, false).SetLink(gameObject);
                 });
         }
 

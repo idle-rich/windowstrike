@@ -70,19 +70,21 @@ namespace WindowStrike.RuntimeDesktop
         private void AttachSourceComponents()
         {
             var overlay = GetComponent<DesktopOverlayWindowRuntimeBase>();
-            if (SourceMode == DesktopWindowSourceMode.Simulated)
+            var simulator = GetComponent<SimulatedDesktopRuntime>();
+            var simulated = SourceMode == DesktopWindowSourceMode.Simulated;
+            if (simulator != null)
             {
-                if (GetComponent<SimulatedDesktopRuntime>() == null)
-                {
-                    gameObject.AddComponent<SimulatedDesktopRuntime>();
-                }
-                overlay?.SetInteractionRequired(true);
-                return;
+                // Disable rather than destroy so F8 preserves the user's window layout.
+                simulator.enabled = simulated;
+            }
+            else if (simulated)
+            {
+                gameObject.AddComponent<SimulatedDesktopRuntime>();
             }
 
-            if (overlay != null)
+            if (simulated || overlay != null)
             {
-                overlay.SetInteractionRequired(false);
+                overlay?.SetSimulatorActive(simulated);
                 return;
             }
 
@@ -113,7 +115,12 @@ namespace WindowStrike.RuntimeDesktop
 
         private void Update()
         {
-            if (!DesktopRuntimeProfile.IsPaused && Input.GetKeyDown(KeyCode.F8))
+            if (DesktopRuntimeProfile.IsPaused)
+            {
+                return;
+            }
+
+            if (DesktopRuntimeProfile.ToggleSourcePressed)
             {
                 ToggleSourceForDiagnostics();
             }
@@ -246,13 +253,6 @@ namespace WindowStrike.RuntimeDesktop
 
             if (TryUseNativeDesktopSource())
             {
-                var simulator = GetComponent<SimulatedDesktopRuntime>();
-                if (simulator != null)
-                {
-                    simulator.enabled = false;
-                    Destroy(simulator);
-                }
-
                 AttachSourceComponents();
             }
         }

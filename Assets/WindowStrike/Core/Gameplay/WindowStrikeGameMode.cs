@@ -40,6 +40,10 @@ namespace WindowStrike.Gameplay
 
         public bool HasUnlimitedLives { get; }
 
+        // A life is debited at death, before the next character becomes controllable.
+        public int RemainingLives(int reserveLives) => HasUnlimitedLives ? 0
+            : System.Math.Max(0, reserveLives + 1);
+
         public int ApplyLifeLoss(int reserveLives)
         {
             return HasUnlimitedLives ? reserveLives : reserveLives - 1;

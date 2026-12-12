@@ -1,6 +1,5 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using Mirror;
 using Modules.FSM;
@@ -17,6 +16,7 @@ namespace Contra
     public class GameManager : MonoSingleton<GameManager>, IDesktopSession
     {
         private const string GameplaySceneName = "DesktopPrototype";
+        private const float DesktopCameraHalfHeight = 13.5f;
 
         [SerializeField]
         private GlobalData _GD;
@@ -114,7 +114,7 @@ namespace Contra
                 return;
 
             MainCamera.orthographic = true;
-            MainCamera.orthographicSize = 13.5f;
+            MainCamera.orthographicSize = DesktopCameraHalfHeight;
             MainCamera.rect = new Rect(0f, 0f, 1f, 1f);
             MainCamera.targetTexture = null;
             MainCamera.transform.position = new Vector3(0f, 0f, -10f);
@@ -150,7 +150,7 @@ namespace Contra
             IEnumerator __GameStartSoundPlay()
             {
                 SoundManager.Inst.Play(SoundManager.SoundType.BGM, "GameStart", false);
-                while (SoundManager.Inst.IsSourcePlaying(SoundManager.SoundType.BGM))
+                while (DesktopRuntimeProfile.IsPaused || SoundManager.Inst.IsSourcePlaying(SoundManager.SoundType.BGM))
                     yield return null;
                 SoundManager.Inst.Play(SoundManager.SoundType.BGM, "BGM", true);
             }
@@ -268,15 +268,28 @@ namespace Contra
         {
             var prefab = _networkManager.spawnPrefabs.Find(candidate => candidate.name == "Player");
             var marker = connection == NetworkServer.localConnection ? "P1SpawnPos" : "P2SpawnPos";
-            NetworkServer.Spawn(Instantiate(prefab, GameObject.Find(marker).transform.position, Quaternion.identity));
+            NetworkServer.Spawn(Instantiate(prefab, SpawnPosition(marker), Quaternion.identity));
 
             if (IsTwoPlayers && LocalPlayerNum == 2)
             {
                 var second = Instantiate(_networkManager.playerPrefab).GetComponent<NetPlayer>();
                 NetworkServer.Spawn(second.gameObject, NetworkServer.localConnection);
                 second.SetPID(2);
-                NetworkServer.Spawn(Instantiate(prefab, GameObject.Find("P2SpawnPos").transform.position, Quaternion.identity));
+                NetworkServer.Spawn(Instantiate(prefab, SpawnPosition("P2SpawnPos"), Quaternion.identity));
             }
+        }
+
+        internal static Vector3 SpawnPosition(string markerName)
+        {
+            var spawn = GameObject.Find(markerName).transform.position;
+            if (UsesDesktopRoundFlow)
+            {
+                // The authored -18 marker can be in or beyond the wall at 4:3.
+                var halfWidth = DesktopCameraHalfHeight * Screen.width / Mathf.Max(1f, Screen.height);
+                var limit = Mathf.Max(0f, halfWidth - 2f);
+                spawn.x = Mathf.Clamp(spawn.x, -limit, limit);
+            }
+            return spawn;
         }
 
         private void Start()
@@ -319,10 +332,15 @@ namespace Contra
                 {
                     if (NetworkServer.active)
                     {
+                        if (UsesDesktopRoundFlow && (Player.P1 == null || Player.P1.IsDead
+                            || NetPlayer.P1 == null || !NetPlayer.P1.PlayerControl))
+                            return;
+
                         NetPlayer.P1.PlayerControl = false;
                         if (UsesDesktopRoundFlow)
                         {
-                            StartCoroutine(WindowStrikeSuccess());
+                            Player.P1.FinishDesktopCombat();
+                            StartCoroutine(WindowStrikeSuccess(NetPlayer.P1));
                         }
                         else
                         {
@@ -337,7 +355,8 @@ namespace Contra
                         NetPlayer.P1.PlaySound(SoundManager.SoundType.BGM, "Success", false);
                     }
 
-                    GameObject.Find("RightWall").SetActive(false);
+                    if (!UsesDesktopRoundFlow)
+                        GameObject.Find("RightWall").SetActive(false);
                 });
             //游戏结束，回到Title
             MessageManager.Inst.CreateFilter(_mailboxId,
@@ -388,11 +407,11 @@ namespace Contra
             _FSMC.Run();
         }
 
-        private IEnumerator WindowStrikeSuccess()
+        private IEnumerator WindowStrikeSuccess(NetPlayer winner)
         {
             yield return new WaitForSeconds(2f);
-            if (NetPlayer.P1 != null)
-                NetPlayer.P1.GameEnd(true);
+            if (winner != null && winner == NetPlayer.P1 && !winner.PlayerControl)
+                winner.GameEnd(true);
         }
 
         private void Update()
@@ -402,8 +421,7 @@ namespace Contra
 
             // Esc belongs to the desktop pause controller. Use a frame edge
             // here so quit also works while the physics clock is paused.
-            if (Application.isFocused && Keyboard.current != null
-                && Keyboard.current.f10Key.wasPressedThisFrame)
+            if (DesktopRuntimeProfile.QuitPressed)
                 Application.Quit();
         }
 

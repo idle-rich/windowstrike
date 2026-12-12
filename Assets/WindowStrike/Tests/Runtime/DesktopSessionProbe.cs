@@ -14,6 +14,7 @@ namespace WindowStrike.Tests
         public bool CanControl { get; set; } = true;
         public int LifeCount { get; set; }
         public Vector3 Position => Vector3.zero;
+        public Vector3 RespawnPosition => Vector3.zero;
         public Vector2 MoveValue { set { } }
         public bool JumpTrigger { set { } }
         public bool FireTrigger { set { } }

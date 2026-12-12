@@ -25,6 +25,9 @@ namespace WindowStrike.Simulation
 
         public bool BossActive => _boss != null;
 
+        public int RemainingSeconds => _survivalStartedAt < 0f
+            ? 0 : Mathf.CeilToInt(Mathf.Max(0f, survivalSeconds - (Time.time - _survivalStartedAt)));
+
         public void Configure(GameObject prefab)
         {
             bossPrefab = prefab;
@@ -94,21 +97,6 @@ namespace WindowStrike.Simulation
                 NetworkServer.Destroy(_boss);
                 _boss = null;
             }
-        }
-
-        private void OnGUI()
-        {
-            if (GamePresentationVisibility.IsHidden
-                || _survivalStartedAt < 0f
-                || _boss != null)
-            {
-                return;
-            }
-
-            var remaining = Mathf.CeilToInt(
-                Mathf.Max(0f, survivalSeconds - (Time.time - _survivalStartedAt)));
-            var rect = new Rect((Screen.width - 300f) * 0.5f, 14f, 300f, 28f);
-            GUI.Box(rect, $"SURVIVE {remaining}s — BOSS INCOMING");
         }
     }
 }

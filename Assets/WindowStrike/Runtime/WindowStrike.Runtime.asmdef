@@ -3,6 +3,7 @@
   "rootNamespace": "WindowStrike",
   "references": [
     "WindowStrike.Core",
+    "Unity.InputSystem",
     "Mirror"
   ],
   "includePlatforms": [],

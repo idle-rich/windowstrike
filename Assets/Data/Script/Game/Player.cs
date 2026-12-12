@@ -11,6 +11,7 @@ using Modules.MessageSystem;
 using Modules.Utility;
 using Modules.FSM;
 using Contra.Network;
+using Contra.Bullets;
 using WindowStrike.Gameplay;
 using WindowStrike.RuntimeDesktop;
 using static UnityEngine.Rendering.DebugUI;
@@ -22,6 +23,8 @@ namespace Contra
         private int _mailboxId = -1;
 
         Vector3 IDesktopPlayer.Position => transform.position;
+        private Vector3 RespawnPosition => GameManager.SpawnPosition(PID == 2 ? "P2SpawnPos" : "P1SpawnPos");
+        Vector3 IDesktopPlayer.RespawnPosition => RespawnPosition;
         bool IDesktopPlayer.CanControl => isActiveAndEnabled && !IsDead && NPlayer != null && NPlayer.PlayerControl;
 
         //P1的颜色（蓝）
@@ -416,9 +419,33 @@ namespace Contra
                 _FSMC.Run();
         }
 
+        private void LateUpdate()
+        {
+            // FixedUpdate stops while paused; key-up events are intentionally
+            // ignored. Flush pending commands before physics can run again.
+            if (DesktopRuntimeProfile.IsPaused)
+                ClearPendingInput();
+        }
+
+        private void ClearPendingInput()
+        {
+            MoveValue = Vector2.zero;
+            _JumpTrigger = false;
+            _FireTrigger = false;
+            _jumpAssist.CancelBufferedJump();
+        }
+
+        internal void FinishDesktopCombat()
+        {
+            // No further contacts or movement during the victory delay/result.
+            ClearPendingInput();
+            _FSMC.Stop();
+            _Rgdb.simulated = false;
+        }
+
         void FixedUpdate()
         {
-            if (NetworkServer.active)
+            if (NetworkServer.active && _Rgdb.simulated && !IsDead)
             {
                 IsOnGround = _FootCollider.IsTouchingLayers(1 << LayerMask.NameToLayer("Ground"));
                 IsInWater = _FootCollider.IsTouchingLayers(1 << LayerMask.NameToLayer("WaterGround"));
@@ -449,7 +476,7 @@ namespace Contra
                 };
 
                 //下落死亡
-                if (_FootCollider.transform.position.y < -15 && !IsDead)
+                if (_FootCollider.transform.position.y < -15)
                     _Dead();
 
                 _Anim.SetFloat("View", MoveValue.y);
@@ -461,7 +488,7 @@ namespace Contra
 
         private void OnTriggerEnter2D(Collider2D collision)
         {
-            if (IsDead)
+            if (IsDead || !_Rgdb.simulated)
                 return;
             if (collision.gameObject.layer == LayerMask.NameToLayer("Ammo"))
             {
@@ -495,6 +522,28 @@ namespace Contra
         [Server]
         private void _Rebirth()
         {
+            // Automatic respawn and Retry must both be below the boss timer's
+            // halfway threshold. Only Retry replenishes the reserve lives.
+            Vector2 spawn = GameManager.UsesDesktopRoundFlow
+                ? (Vector2)RespawnPosition
+                : FindRebirthDrop();
+
+            NPlayer.SetPlayerActive(true);
+            _Rgdb.position = spawn;
+            transform.position = spawn;
+            _Rgdb.velocity = Vector2.zero;
+            _Anim.SetBool("Dead", false);
+            ClearPendingInput();
+            _JumpingPending = false;
+            IsJumping = false;
+            _jumpAssist.Reset();
+            Physics2D.SyncTransforms();
+            _FSMC.Run();
+            IsDead = false;
+        }
+
+        private Vector2 FindRebirthDrop()
+        {
             // Find a safe spawn column. WindowStrike's screen-bottom floor and
             // window platforms are static colliders, so a valid hit does not
             // necessarily have a Rigidbody2D. Checking RaycastHit2D.rigidbody
@@ -526,19 +575,7 @@ namespace Contra
             if (!foundGround)
                 Debug.LogWarning("No Ground collider found for respawn; using the current X position.");
 
-            //重生
-            NPlayer.SetPlayerActive(true);
-            transform.position = new Vector3(spawnX, 20);
-            _Rgdb.velocity = Vector2.zero;
-            _Anim.SetBool("Dead", false);
-            MoveValue = Vector2.zero;
-            _JumpTrigger = false;
-            _FireTrigger = false;
-            _JumpingPending = false;
-            _jumpAssist.Reset();
-            _FSMC.Run();
-
-            IsDead = false;
+            return new Vector2(spawnX, 20f);
         }
 
         /// <summary>
@@ -556,23 +593,18 @@ namespace Contra
             DOTween.Kill(this);
             GameManager.Inst.ResetWindowStrikeBattlefieldView();
 
-            var spawnMarkerName = PID == 2 ? "P2SpawnPos" : "P1SpawnPos";
-            var spawnMarker = GameObject.Find(spawnMarkerName);
+            // Snapshot first: destroying a Mirror object mutates spawned.
+            var ammoLayer = LayerMask.NameToLayer("Ammo");
+            foreach (var item in NetworkServer.spawned.Values.ToArray())
+            {
+                if (item == null || item.sceneId != 0 || item.gameObject.scene != gameObject.scene)
+                    continue;
+                if (item.gameObject.layer == ammoLayer || item.TryGetComponent<Bullet>(out _))
+                    NetworkServer.Destroy(item.gameObject);
+            }
 
             LifeCount = WindowStrikeRunSettings.CurrentRules.InitialReserveLives;
             _Rebirth();
-
-            // A Retry is a fresh attempt, so restore the initial spawn marker
-            // rather than allowing the generic Contra rebirth drop from y=20
-            // to accidentally start the upper-half boss survival clock.
-            if (spawnMarker != null)
-            {
-                var spawnPosition = (Vector2)spawnMarker.transform.position;
-                _Rgdb.position = spawnPosition;
-                transform.position = spawnPosition;
-                _Rgdb.velocity = Vector2.zero;
-                Physics2D.SyncTransforms();
-            }
 
             if (NPlayer != null)
                 NPlayer.PlayerControl = true;
@@ -605,6 +637,7 @@ namespace Contra
             _BodyCollider3.enabled = false;
             IsDead = true;
             CanRebirth = false;
+            ClearPendingInput();
             _FSMC.Stop();
             _LostLife();
             NetPlayer.P1.PlaySound(SoundManager.SoundType.Other, "Dead", false);

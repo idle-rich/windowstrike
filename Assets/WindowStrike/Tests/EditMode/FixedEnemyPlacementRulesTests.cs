@@ -8,6 +8,17 @@ namespace WindowStrike.Tests
 {
     public sealed class FixedEnemyPlacementRulesTests
     {
+        [TestCase(1f, -8f, 9f, 0f, false)]
+        [TestCase(5f, -8f, -1f, -3f, false)]
+        [TestCase(0f, 2f, 0f, 2f, true)]
+        [TestCase(5f, -8f, 0f, -8f, true)]
+        public void DeploymentReservesRespawnPathAndCurrentPlayer(
+            float spawnX, float spawnY, float playerX, float playerY, bool expected)
+        {
+            Assert.That(FixedEnemyPlacementRules.IsClearOfPlayer(spawnX, spawnY, playerX, playerY),
+                Is.EqualTo(expected));
+        }
+
         [Test]
         public void TryChooseSpawnX_AlwaysExceedsQuarterScreenSeparation()
         {

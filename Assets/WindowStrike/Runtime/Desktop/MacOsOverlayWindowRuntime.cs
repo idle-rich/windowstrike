@@ -51,10 +51,6 @@ namespace WindowStrike.RuntimeDesktop
         private ulong _originalStyleMask;
         private float _nextTransparencyRefreshAt;
 #endif
-        private bool _clickThrough = true;
-        private bool _pointerRegionInteractive;
-
-        public bool ClickThrough => _clickThrough;
 
         public override bool IsReady => _window != IntPtr.Zero;
 
@@ -107,50 +103,18 @@ namespace WindowStrike.RuntimeDesktop
                     + TransparencyRefreshIntervalSeconds;
             }
 
-            if (!RegionOnly && Input.GetKeyDown(KeyCode.F9))
-            {
-                SetClickThrough(!_clickThrough);
-            }
+            CheckPassthroughShortcut();
 #endif
         }
 
-        /// <summary>
-        /// Dialogs accept clicks even when another app owns keyboard focus.
-        /// </summary>
-        public override void SetInteractionRequired(bool required)
+        protected override void FocusInteractiveWindow()
         {
-            SetClickThrough(!required);
-        }
-
-        public void SetClickThrough(bool clickThrough)
-        {
-            _clickThrough = clickThrough;
-            ApplyMousePassthrough();
-            if (!clickThrough)
-            {
-                ClaimKeyboard();
-            }
-        }
-
-        /// <summary>
-        /// Makes only the Unity-drawn resume control clickable. The caller
-        /// enables this while the global pointer is over the control and turns
-        /// it off immediately after the pointer leaves.
-        /// </summary>
-        public override void SetPointerRegionInteractive(bool interactive)
-        {
-            if (_pointerRegionInteractive == interactive)
-            {
-                return;
-            }
-
-            _pointerRegionInteractive = interactive;
-            ApplyMousePassthrough();
+            ClaimKeyboard();
         }
 
         public override void ResumeKeyboardControl()
         {
-            _pointerRegionInteractive = false;
+            SetPointerRegionInteractive(false);
             // Only a user-requested resume may bring an inactive app forward.
             if (!IsReady)
             {
@@ -280,7 +244,7 @@ namespace WindowStrike.RuntimeDesktop
             Debug.Log(
                 $"WindowStrike macOS overlay configured in logical points: " +
                 $"{width}x{height}; Unity render surface: " +
-                $"{Screen.width}x{Screen.height}; click-through={_clickThrough}.");
+                $"{Screen.width}x{Screen.height}; click-through={ClickThrough}.");
         }
 
         private IntPtr LocateOverlayWindow()
@@ -414,7 +378,7 @@ namespace WindowStrike.RuntimeDesktop
                 SendVoidBool(
                     _window,
                     Selector("setIgnoresMouseEvents:"),
-                    (_clickThrough || RegionOnly) && !_pointerRegionInteractive);
+                    ClickThrough);
             }
         }
 

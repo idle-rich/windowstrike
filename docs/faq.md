@@ -37,6 +37,13 @@ inside the primary display, and not a system surface, tool window, click-through
 window, minimized or DWM-cloaked window. Multi-monitor and cross-screen windows
 are out of scope.
 
+### How can I try the platforms without moving real windows?
+
+With the game focused, press F8, then P or **+ Add window**. Drag a title bar,
+resize the selected window with the toolbar, or click X to close it. Switching
+back and forth preserves this layout for the session. F9 changes click-through
+on the native desktop only; it cannot disable the simulator or result buttons.
+
 ### Can I use multiple monitors?
 
 Not in P0. WindowStrike uses the primary display and ignores cross-screen windows.

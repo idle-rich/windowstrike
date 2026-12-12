@@ -9,6 +9,7 @@ namespace WindowStrike.RuntimeDesktop
         bool CanControl { get; }
         int LifeCount { get; }
         Vector3 Position { get; }
+        Vector3 RespawnPosition { get; }
         Vector2 MoveValue { set; }
         bool JumpTrigger { set; }
         bool FireTrigger { set; }
