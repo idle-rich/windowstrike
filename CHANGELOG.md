@@ -21,6 +21,8 @@ and this project intends to use [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Added a 6-frame jump buffer, 5-frame coyote time, and 60 Hz fixed physics
+  for more reliable desktop jump input.
 - Removed Odin Inspector and ParrelSync from the public tree.
 - GitHub Actions now invokes the local Unity CLI directly on the self-hosted
   `windowstrike-macos` runner.

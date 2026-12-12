@@ -145,6 +145,10 @@ namespace Contra
         //但是直到下一个物理帧，角色才会与地面脱离接触。所以直到下一个物理帧角色才真正处于跳跃状态。
         private bool _JumpingPending;
 
+        // WindowStrike: buffer jump input and allow a short coyote window so
+        // 60 Hz desktop input does not drop taps at landing/ledge boundaries.
+        private JumpAssistState _jumpAssist;
+
         /// <summary>
         /// 这个标志表明角色是否处于跳跃状态
         /// </summary>
@@ -256,20 +260,26 @@ namespace Contra
                     else
                         _VelocityVec.x = 0;
 
-                    //跳跃检测
-                    if (JumpTrigger && IsOnGround)
+                    //跳跃检测：6 帧缓冲 + 5 帧土狼时间，避免 60 Hz 输入在
+                    //落地/离地边界丢键。下蹲+跳跃仍然优先发送地图交互。
+                    var jumpPressed = JumpTrigger;
+                    if (jumpPressed
+                        && MoveValue.y < -0.1f
+                        && transform.position.y >= -11
+                        && IsOnGround)
                     {
-                        if (MoveValue.y < -0.1f && transform.position.y >= -11)
-                        {
-                            GameMessage gm = new GameMessage { Type = 0, Msg0 = PID };
-                            MessageManager.Inst.Send("Map", ref gm);
-                        }
-                        else
-                        {
-                            _VelocityVec.y = GlobalData.Inst.PlayerJumpSpeed;
-                            _JumpingPending = true;
-                            _AnimTrigger("Jump");
-                        }
+                        _jumpAssist.Reset();
+                        GameMessage gm = new GameMessage { Type = 0, Msg0 = PID };
+                        MessageManager.Inst.Send("Map", ref gm);
+                    }
+                    else if (_jumpAssist.Tick(
+                        Time.fixedDeltaTime,
+                        IsOnGround,
+                        jumpPressed))
+                    {
+                        _VelocityVec.y = GlobalData.Inst.PlayerJumpSpeed;
+                        _JumpingPending = true;
+                        _AnimTrigger("Jump");
                     }
 
                     /*if (GameManager.Inst.IsTwoPlayers)
@@ -557,6 +567,7 @@ namespace Contra
             _JumpTrigger = false;
             _FireTrigger = false;
             _JumpingPending = false;
+            _jumpAssist.Reset();
             if (NPlayer != null)
                 NPlayer.PlayerControl = true;
             CanRebirth = true;

@@ -19,7 +19,7 @@ continue to resolve.
 | `Assets/**` | `Assets/**` | 2026-08-13 | Original snapshot, except rows below | GPL-3.0 code / KONAMI licensed assets |
 | `Packages/**` | `Packages/**` | 2026-08-13 | Original snapshot | third-party |
 | `ProjectSettings/**` | `ProjectSettings/**` | 2026-08-13 | Original snapshot, except editor version | GPL-3.0 |
-| `Assets/Data/Script/Game/Player.cs` | same path | 2026-08-13 | Removed unused runtime `UnityEditor` import; set one life (zero reserves); exposes the desktop Retry hook and defers failure handling to the desktop round dialog | GPL-3.0 / KONAMI licensed |
+| `Assets/Data/Script/Game/Player.cs` | same path | 2026-08-13 | Removed unused runtime `UnityEditor` import; set one life (zero reserves); exposes the desktop Retry hook and defers failure handling to the desktop round dialog; 2026-12-10 added a 6-frame jump buffer and 5-frame coyote time for 60 Hz desktop input | GPL-3.0 / KONAMI licensed |
 | `Assets/Data/Script/Game/GameManager.cs` | same path | 2026-08-13 | Routes single player to `DesktopPrototype`, uses a fixed-screen Boss victory delay instead of the scrolling-map exit run, and exposes the local replay transition | GPL-3.0 / KONAMI licensed |
 | `Assets/Data/Script/UI/TitleUI.cs` | same path | 2026-08-13 | Hides the imported mode-selection pages and automatically starts a local single-player desktop run on both cold start and replay | GPL-3.0 / KONAMI licensed |
 | `Assets/Data/Script/AI/FlyAmmoBox.cs` | same path | 2026-08-14 | Makes carrier hits and weapon-pickup drops server-authoritative so the desktop pre-Boss supply loop remains synchronized | GPL-3.0 / KONAMI licensed |
