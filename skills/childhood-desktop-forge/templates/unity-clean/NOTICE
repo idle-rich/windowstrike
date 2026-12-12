@@ -1,0 +1,9 @@
+<PROJECT NAME>
+Copyright (C) <YEAR> <AUTHORS>
+
+This project contains source code from WindowStrike
+(https://github.com/idle-rich/windowstrike), licensed under the GNU General
+Public License, version 3 (GPL-3.0). See LICENSE.
+
+Art, audio and fonts keep their own licenses; see ASSET-LICENSES.md,
+provenance.json and LICENSES/. They are not relicensed by GPL-3.0.

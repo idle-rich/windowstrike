@@ -1,0 +1,5 @@
+{
+  "name":"PlayProbe",
+  "references":["WindowStrike.Core","WindowStrike.Runtime"],
+  "optionalUnityReferences":["TestAssemblies"]
+}

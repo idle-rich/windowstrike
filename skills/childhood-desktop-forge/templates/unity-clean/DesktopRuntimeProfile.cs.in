@@ -1,0 +1,25 @@
+using UnityEngine;
+using ChildhoodForge;
+
+namespace WindowStrike.RuntimeDesktop
+{
+    public static class DesktopRuntimeProfile
+    {
+        public static bool UseTopEdges => $top;
+        public static bool UsesColliders => $colliders;
+        public static int StandingHeightPixels => 1;
+        public static bool IsPaused => OverlayKeyboardFocus.Instance != null
+            && OverlayKeyboardFocus.Instance.IsPaused;
+
+        internal static void Attach(GameObject host)
+        {
+            host.AddComponent<OverlayKeyboardFocus>();
+$attach
+        }
+
+        internal static void AttachNative(GameObject host)
+        {
+            // Foreground controls work on both native platforms without a second pause owner.
+        }
+    }
+}

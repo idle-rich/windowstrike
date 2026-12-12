@@ -12,7 +12,7 @@ WindowStrike is an experimental desktop-native, single-screen action game. The t
 - **Single-player modes.** Hard (1 life), Classic (3 lives) and Cheat (unlimited lives), selected from the start menu.
 - **Desktop-aware spawn rules.** Moving enemies drop in from the upper sides, with at most 3 per window. New windows receive a fixed turret or infantry within 20 seconds. Weapon crates can drop before the boss.
 - **Boss encounter.** Reach the upper half of the screen and survive for 30 seconds.
-- **Pause and resume.** `Esc` pauses at any time; on macOS, editable text fields can also trigger focus-aware auto-pause. `Control+Option+R` (macOS) or `Control+Alt+R` (Windows) resumes. Death and summary dialogs restore mouse input.
+- **Pause and resume.** `F10` quits when focused. `Esc` pauses during native play; on macOS, editable text fields can also trigger focus-aware auto-pause. `Control+Option+R` (macOS) or `Control+Alt+R` (Windows) resumes. Death and summary dialogs restore mouse input.
 - **Diagnostics.** `F8` switches between the real desktop and the simulator, `F9` toggles mouse passthrough, and `P` adds a simulated window.
 - **Tests.** Core logic tests run without Unity, plus Unity EditMode tests.
 
@@ -72,9 +72,9 @@ WindowStrike 是一个桌面原生的单屏动作游戏：真实应用窗口的�
 
 启动应用后会显示三个纯单人模式：困难模式 1 条命、经典模式 3 条命、作弊模式无限命；可用 `W/S` + `J` 或鼠标点击选择，随后建立本地单人 Host 并进入桌面战场，不再暴露原版多人入口。玩家使用原版 Bill、武器、动画、移动敌人、固定炮台、驻守步兵、Boss、像素贴图、音效和 UI。macOS 构建默认读取主显示器内的真实普通窗口，只使用窗口 ID、进程 ID、层级、透明度和矩形，不读取标题、文本、截图或文件内容。
 
-默认键位：`A/D` 移动，`W/S` 瞄准，`J` 射击，`K` 跳跃，死亡弹窗中可按 `R` 重开。`Esc` 在任何时候手动暂停或恢复，不依赖 macOS“辅助功能”权限；暂停会冻结玩家、敌人、子弹、动画、刷新计时和音效，同时隐藏全部游戏画面，只在屏幕右侧保留小型 **CONTINUE GAME** 悬浮控件，不修改玩家无敌状态。按住鼠标拖动或缩放其他应用窗口时战斗继续运行，玩家仍可同时使用动作键；授权后，其他应用中的输入框、编辑区等可编辑文本控件获得焦点时也会自动进入相同暂停状态。点击继续控件、再次按 `Esc`，或在 macOS 按 `Control+Option+R`、Windows 按 `Control+Alt+R`，会恢复游戏画面、运行状态与键盘焦点。输入适配器只读取动作键、暂停键和恢复组合键，不记录键历史或文本，`J/K` 同时使用 Unity 按下事件兜底，避免快速点按丢失。死亡/结算弹窗会自动关闭鼠标穿透并恢复点击。`F8` 可切换真实桌面与模拟器，`F9` 可手动切换鼠标穿透。模拟器模式中可按 `P` 新增窗口，也可拖动和缩放窗口。
+默认键位：`A/D` 移动，`W/S` 瞄准，`J` 射击，`K` 跳跃，死亡弹窗中可按 `R` 重开。前台按 `F10` 退出。桌面战斗中，`Esc` 手动暂停或恢复，不依赖 macOS“辅助功能”权限；暂停会冻结玩家、敌人、子弹、动画、刷新计时和音效，同时隐藏全部游戏画面，只在屏幕右侧保留小型 **CONTINUE [ESC]** 悬浮控件，不修改玩家无敌状态。按住鼠标拖动或缩放其他应用窗口时战斗继续运行，玩家仍可同时使用动作键；授权后，其他应用中的输入框、编辑区等可编辑文本控件获得焦点时也会自动进入相同暂停状态。点击继续控件、再次按 `Esc`，或在 macOS 按 `Control+Option+R`、Windows 按 `Control+Alt+R`，会恢复游戏画面、运行状态与键盘焦点。输入适配器只读取动作键、暂停键和恢复组合键，不记录键历史或文本，`J/K` 同时使用 Unity 按下事件兜底，避免快速点按丢失。死亡/结算弹窗会自动关闭鼠标穿透并恢复点击。`F8` 可切换真实桌面与模拟器，`F9` 可手动切换鼠标穿透。模拟器模式中可按 `P` 新增窗口，也可拖动和缩放窗口。
 
-macOS 首次启动会显示 **INPUT PAUSE OPTIONS**：可以打开“系统设置 → 隐私与安全性 → 辅助功能”启用输入框自动暂停，也可以点击 **PLAY WITH ESC** 直接进入游戏，仅用 `Esc` 手动暂停。程序只读取当前焦点控件的类型和可编辑状态，不读取文本、选区或键盘内容。开发构建会为应用写入稳定的本地 designated requirement，避免每次 Unity 重打包都生成新的辅助功能身份；从旧试玩包升级到这套签名时，需要把系统设置中的 WindowStrike 开关关闭再打开一次。正式分发仍应改用稳定的 Apple Developer ID 签名。
+macOS 启动直接显示模式选择。用 `W/S` 或方向键选择、`J` 或回车开始，也可直接点击模式。默认可用 `Esc` 暂停。需要输入框自动暂停时，在菜单按 `O` 或点击 **AUTO PAUSE SETTINGS**，在系统设置的“隐私与安全性 → 辅助功能”中启用。程序只读取当前焦点控件的类型和可编辑状态，不读取文本、选区或键盘内容。开发构建会为应用写入稳定的本地 designated requirement，避免每次 Unity 重打包都生成新的辅助功能身份；从旧试玩包升级到这套签名时，需要把系统设置中的 WindowStrike 开关关闭再打开一次。正式分发仍应改用稳定的 Apple Developer ID 签名。
 
 当前桌面单局规则已经接入：屏幕底边是全宽不可见地面、窗口只有顶边可站立、角色不随窗口移动、移动敌人从两侧上方坠入、每个窗口最多承接 3 个移动敌人、新窗口 20 秒内在顶边随机位置出现原版固定炮台或驻守步兵，任意两个固定敌人横向间距大于 1/4 屏宽；Boss 出现前还会随机飞过可击落的原版武器箱，掉落机枪、火球、激光、霰弹或步枪补给。到达上半屏并存活 30 秒后出现原版 Boss；有限命模式耗尽全部生命后可选择 Retry/Exit。
 

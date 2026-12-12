@@ -90,16 +90,10 @@ namespace WindowStrike.RuntimeDesktop
                         continue;
                     }
 
-                    // CoreGraphics returns windows front-to-back. A platform is
-                    // only useful where its top edge is actually visible; using
-                    // the full bounds of covered background windows made fixed
-                    // enemies appear to float over unrelated applications.
-                    if (fullBounds.Height >= MinimumVisibleWindowHeight
-                        && DesktopTopEdgeVisibilityRules.TryFindLargestVisibleSegment(
-                            fullBounds,
-                            frontWindowBounds,
-                            MinimumVisibleWindowWidth,
-                            out var visibleBounds))
+                    if (DesktopWindowFilterRules.TryProjectWindow(
+                            fullBounds, frontWindowBounds,
+                            MinimumVisibleWindowWidth, MinimumVisibleWindowHeight,
+                            DesktopRuntimeProfile.UseTopEdges, out var visibleBounds))
                     {
                         var snapshot = CreateSnapshot(
                             windowId,
@@ -108,7 +102,10 @@ namespace WindowStrike.RuntimeDesktop
                         current[snapshot.WindowId] = snapshot;
                     }
 
-                    frontWindowBounds.Add(fullBounds);
+                    if (DesktopRuntimeProfile.UseTopEdges)
+                    {
+                        frontWindowBounds.Add(fullBounds);
+                    }
                 }
 
                 _previous.Clear();

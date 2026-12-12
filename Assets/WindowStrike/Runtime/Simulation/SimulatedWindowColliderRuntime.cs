@@ -14,7 +14,6 @@ namespace WindowStrike.Simulation
     [DefaultExecutionOrder(-850)]
     public sealed class SimulatedWindowColliderRuntime : MonoBehaviour
     {
-        private const int ActorStandingHeightPixels = 72;
         private const string PlatformLayerName = "Ground";
         private const double PlatformColliderSettleSeconds = 0.08;
 
@@ -23,6 +22,8 @@ namespace WindowStrike.Simulation
 
         private readonly HashSet<long> _visibleIds = new HashSet<long>();
 
+        private readonly List<long> _removedIds = new List<long>();
+        private readonly Vector2[] _points = new Vector2[2];
         private DesktopRuntime _desktop;
         private Camera _camera;
 
@@ -48,6 +49,8 @@ namespace WindowStrike.Simulation
                 return;
             }
 
+            var coordinateSpace = _desktop.CoordinateSpaceBounds;
+            var cameraDepth = Mathf.Abs(_camera.transform.position.z);
             _visibleIds.Clear();
             foreach (var platform in _desktop.Registry.Platforms)
             {
@@ -56,7 +59,7 @@ namespace WindowStrike.Simulation
                 var hasHeadroom = PlatformSupportRules.HasStandingHeadroom(
                     platform.Bounds,
                     0,
-                    ActorStandingHeightPixels);
+                    DesktopRuntimeProfile.StandingHeightPixels);
                 var hasSettled = Time.realtimeSinceStartupAsDouble
                     - platform.StableSinceSeconds
                     >= PlatformColliderSettleSeconds;
@@ -67,8 +70,6 @@ namespace WindowStrike.Simulation
                     continue;
                 }
 
-                var coordinateSpace = _desktop.CoordinateSpaceBounds;
-                var cameraDepth = Mathf.Abs(_camera.transform.position.z);
                 var screenY = DesktopCoordinateMapping.ToRenderYFromTop(
                     coordinateSpace,
                     Screen.height,
@@ -86,25 +87,23 @@ namespace WindowStrike.Simulation
                 var right = _camera.ScreenToWorldPoint(
                     new Vector3(screenRight, screenY, cameraDepth));
 
-                edge.points = new[]
-                {
-                    new Vector2(left.x, left.y),
-                    new Vector2(right.x, right.y)
-                };
+                _points[0] = new Vector2(left.x, left.y);
+                _points[1] = new Vector2(right.x, right.y);
+                edge.points = _points;
             }
 
-            var removedIds = new List<long>();
+            _removedIds.Clear();
             foreach (var pair in _colliders)
             {
                 if (!_visibleIds.Contains(pair.Key))
                 {
-                    removedIds.Add(pair.Key);
+                    _removedIds.Add(pair.Key);
                 }
             }
 
-            for (var index = 0; index < removedIds.Count; index++)
+            for (var index = 0; index < _removedIds.Count; index++)
             {
-                var id = removedIds[index];
+                var id = _removedIds[index];
                 Destroy(_colliders[id].gameObject);
                 _colliders.Remove(id);
             }

@@ -2,7 +2,9 @@ using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace ChildhoodForge.EditorTools
 {
@@ -25,7 +27,12 @@ namespace ChildhoodForge.EditorTools
 
         private static void Build(BuildTarget target, string path)
         {
+            var entry = ForgeSceneBuilder.EntryType();
             ApplyIdentity();
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.resizableWindow = false;
+            PlayerSettings.runInBackground = true;
+            PlayerSettings.preserveFramebufferAlpha = true;
 
             if (!File.Exists(ForgeSceneBuilder.ScenePath))
             {
@@ -40,6 +47,48 @@ namespace ChildhoodForge.EditorTools
                     throw new InvalidOperationException(
                         $"Could not switch build target to {target}. " +
                         "Install the matching Unity build-support module.");
+                }
+            }
+
+            // Inspect the saved scene, not unsaved objects in the current editor.
+            var preview = SceneManager.GetSceneByPath(ForgeSceneBuilder.ScenePath);
+            var opened = !preview.isLoaded;
+            if (opened)
+            {
+                preview = EditorSceneManager.OpenScene(ForgeSceneBuilder.ScenePath, OpenSceneMode.Additive);
+            }
+            else if (preview.isDirty)
+            {
+                throw new InvalidOperationException("Save the generated scene before building.");
+            }
+            try
+            {
+                var count = 0;
+                foreach (var root in preview.GetRootGameObjects())
+                {
+                    foreach (var component in root.GetComponentsInChildren(entry, true))
+                    {
+                        if (component is Behaviour behaviour && behaviour.enabled
+                            && behaviour.gameObject.activeInHierarchy)
+                        {
+                            count++;
+                        }
+                    }
+                }
+
+                if (count != 1)
+                {
+                    throw new InvalidOperationException(
+                        $"Expected one active ForgeGame in the saved scene, found {count}. Rebuild the scene.");
+                }
+
+                ValidateDesktopCameras(preview);
+            }
+            finally
+            {
+                if (opened)
+                {
+                    EditorSceneManager.CloseScene(preview, true);
                 }
             }
 
@@ -64,7 +113,46 @@ namespace ChildhoodForge.EditorTools
                     $"({report.summary.totalErrors} errors). See the Unity log.");
             }
 
-            Debug.Log($"Built {path}");
+            var guid = report.summary.guid;
+            File.WriteAllText(path + ".build.txt",
+                $"{guid} {target} {DateTime.UtcNow:O} {PlayerSettings.productName}\n");
+            Debug.Log($"Built {path} [{guid}]");
+        }
+
+        internal static void ValidateDesktopCameras(Scene scene)
+        {
+            // Check only this scene. Camera.main can belong to another open scene.
+            var hasMainCamera = false;
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                foreach (var camera in root.GetComponentsInChildren<Camera>())
+                {
+                    if (!camera.isActiveAndEnabled || camera.targetTexture != null)
+                    {
+                        continue;
+                    }
+
+                    var isMain = camera.CompareTag("MainCamera");
+                    hasMainCamera |= isMain && camera.targetDisplay == 0;
+                    if (!isMain && (camera.clearFlags == CameraClearFlags.Depth
+                        || camera.clearFlags == CameraClearFlags.Nothing))
+                    {
+                        continue;
+                    }
+
+                    if (camera.clearFlags != CameraClearFlags.SolidColor || camera.backgroundColor.a != 0f)
+                    {
+                        throw new InvalidOperationException(
+                            $"Camera '{camera.name}' must clear to Solid Color with background alpha 0.");
+                    }
+                }
+            }
+
+            if (!hasMainCamera)
+            {
+                throw new InvalidOperationException(
+                    "Add an active MainCamera targeting Display 1 without a RenderTexture.");
+            }
         }
 
         private static void ApplyIdentity()

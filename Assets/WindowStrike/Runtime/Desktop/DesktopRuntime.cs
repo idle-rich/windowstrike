@@ -63,26 +63,35 @@ namespace WindowStrike.RuntimeDesktop
             var host = new GameObject("WindowStrike Desktop Runtime");
             DontDestroyOnLoad(host);
             var desktop = host.AddComponent<DesktopRuntime>();
-            host.AddComponent<SimulatedWindowColliderRuntime>();
-            if (desktop.SourceMode == DesktopWindowSourceMode.Simulated)
+            desktop.AttachSourceComponents();
+            DesktopRuntimeProfile.Attach(host);
+        }
+
+        private void AttachSourceComponents()
+        {
+            var overlay = GetComponent<DesktopOverlayWindowRuntimeBase>();
+            if (SourceMode == DesktopWindowSourceMode.Simulated)
             {
-                host.AddComponent<SimulatedDesktopRuntime>();
+                if (GetComponent<SimulatedDesktopRuntime>() == null)
+                {
+                    gameObject.AddComponent<SimulatedDesktopRuntime>();
+                }
+                overlay?.SetInteractionRequired(true);
+                return;
             }
+
+            if (overlay != null)
+            {
+                overlay.SetInteractionRequired(false);
+                return;
+            }
+
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            else
-            {
-                host.AddComponent<MacOsOverlayWindowRuntime>();
-                host.AddComponent<MacOsKeyboardControlModeRuntime>();
-                host.AddComponent<MacOsBackgroundGameplayInputRuntime>();
-            }
+            gameObject.AddComponent<MacOsOverlayWindowRuntime>();
 #elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
-            else
-            {
-                host.AddComponent<WindowsOverlayWindowRuntime>();
-                host.AddComponent<WindowsKeyboardControlModeRuntime>();
-                host.AddComponent<WindowsBackgroundGameplayInputRuntime>();
-            }
+            gameObject.AddComponent<WindowsOverlayWindowRuntime>();
 #endif
+            DesktopRuntimeProfile.AttachNative(gameObject);
         }
 
         private void Awake()
@@ -95,12 +104,16 @@ namespace WindowStrike.RuntimeDesktop
                 return;
             }
 
-            UseSimulationSource();
+            // A failed initial capture may already have installed the fallback.
+            if (SimulationSource == null)
+            {
+                UseSimulationSource();
+            }
         }
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F8))
+            if (!DesktopRuntimeProfile.IsPaused && Input.GetKeyDown(KeyCode.F8))
             {
                 ToggleSourceForDiagnostics();
             }
@@ -137,10 +150,7 @@ namespace WindowStrike.RuntimeDesktop
                 UnityEngine.Debug.LogWarning(
                     $"Desktop source {SourceMode} failed; using simulator. {exception}");
                 UseSimulationSource();
-                if (GetComponent<SimulatedDesktopRuntime>() == null)
-                {
-                    gameObject.AddComponent<SimulatedDesktopRuntime>();
-                }
+                AttachSourceComponents();
             }
         }
 
@@ -230,10 +240,7 @@ namespace WindowStrike.RuntimeDesktop
             if (SourceMode != DesktopWindowSourceMode.Simulated)
             {
                 UseSimulationSource();
-                if (GetComponent<SimulatedDesktopRuntime>() == null)
-                {
-                    gameObject.AddComponent<SimulatedDesktopRuntime>();
-                }
+                AttachSourceComponents();
                 return;
             }
 
@@ -242,40 +249,11 @@ namespace WindowStrike.RuntimeDesktop
                 var simulator = GetComponent<SimulatedDesktopRuntime>();
                 if (simulator != null)
                 {
+                    simulator.enabled = false;
                     Destroy(simulator);
                 }
 
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-                if (GetComponent<MacOsOverlayWindowRuntime>() == null)
-                {
-                    gameObject.AddComponent<MacOsOverlayWindowRuntime>();
-                }
-
-                if (GetComponent<MacOsKeyboardControlModeRuntime>() == null)
-                {
-                    gameObject.AddComponent<MacOsKeyboardControlModeRuntime>();
-                }
-
-                if (GetComponent<MacOsBackgroundGameplayInputRuntime>() == null)
-                {
-                    gameObject.AddComponent<MacOsBackgroundGameplayInputRuntime>();
-                }
-#elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
-                if (GetComponent<WindowsOverlayWindowRuntime>() == null)
-                {
-                    gameObject.AddComponent<WindowsOverlayWindowRuntime>();
-                }
-
-                if (GetComponent<WindowsKeyboardControlModeRuntime>() == null)
-                {
-                    gameObject.AddComponent<WindowsKeyboardControlModeRuntime>();
-                }
-
-                if (GetComponent<WindowsBackgroundGameplayInputRuntime>() == null)
-                {
-                    gameObject.AddComponent<WindowsBackgroundGameplayInputRuntime>();
-                }
-#endif
+                AttachSourceComponents();
             }
         }
 

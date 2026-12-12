@@ -38,30 +38,15 @@ namespace WindowStrike.Platforms
             int actorLeft,
             int actorRight,
             int previousFeetY,
-            int nextFeetY,
-            bool isMobileEnemy,
-            int mobileEnemyOccupancy)
+            int nextFeetY)
         {
-            if (!HasStandingHeadroom(
+            return HasStandingHeadroom(platformBounds, screenTopY, actorStandingHeightPixels)
+                && CrossesTopEdgeFromAbove(
                     platformBounds,
-                    screenTopY,
-                    actorStandingHeightPixels))
-            {
-                return false;
-            }
-
-            if (isMobileEnemy
-                && mobileEnemyOccupancy >= WindowPlatformRegistry.MaximumMobileEnemiesPerPlatform)
-            {
-                return false;
-            }
-
-            return CrossesTopEdgeFromAbove(
-                platformBounds,
-                actorLeft,
-                actorRight,
-                previousFeetY,
-                nextFeetY);
+                    actorLeft,
+                    actorRight,
+                    previousFeetY,
+                    nextFeetY);
         }
 
         public static bool IsExistingSupportStillValid(

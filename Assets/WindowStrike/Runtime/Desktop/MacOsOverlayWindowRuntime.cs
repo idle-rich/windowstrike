@@ -40,16 +40,19 @@ namespace WindowStrike.RuntimeDesktop
             public double Y;
         }
 
-        private static BoolGetter _canBecomeKeyDelegate;
-        private static IntPtr _canBecomeKeyPointer = IntPtr.Zero;
-
-        private IntPtr _window;
-        private IntPtr _application;
-        private bool _clickThrough = true;
-        private bool _pointerRegionInteractive;
+        private IntPtr _window = IntPtr.Zero;
+        private IntPtr _application = IntPtr.Zero;
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        private IntPtr _originalWindowClass;
+        private IntPtr _keyableWindowClass;
         private long _originalActivationPolicy;
         private bool _hasOriginalActivationPolicy;
+        private bool _originalIgnoresMouseEvents;
+        private ulong _originalStyleMask;
         private float _nextTransparencyRefreshAt;
+#endif
+        private bool _clickThrough = true;
+        private bool _pointerRegionInteractive;
 
         public bool ClickThrough => _clickThrough;
 
@@ -73,9 +76,9 @@ namespace WindowStrike.RuntimeDesktop
                 + FullScreenExitTimeoutSeconds;
             while (Time.realtimeSinceStartup < exitDeadline)
             {
-                LocateOverlayWindow();
-                if (_window != IntPtr.Zero
-                    && (SendUInt64(_window, Selector("styleMask"))
+                var candidate = LocateOverlayWindow();
+                if (candidate != IntPtr.Zero
+                    && (SendUInt64(candidate, Selector("styleMask"))
                         & FullScreenWindowStyle) == 0)
                 {
                     // Give Unity one more completed frame to resize the Metal
@@ -104,7 +107,7 @@ namespace WindowStrike.RuntimeDesktop
                     + TransparencyRefreshIntervalSeconds;
             }
 
-            if (Input.GetKeyDown(KeyCode.F9))
+            if (!RegionOnly && Input.GetKeyDown(KeyCode.F9))
             {
                 SetClickThrough(!_clickThrough);
             }
@@ -112,9 +115,7 @@ namespace WindowStrike.RuntimeDesktop
         }
 
         /// <summary>
-        /// Dialogs must temporarily receive mouse input. Entering interactive
-        /// mode also makes the overlay key so the existing Unity GUI and input
-        /// stack work without a separate native menu implementation.
+        /// Dialogs accept clicks even when another app owns keyboard focus.
         /// </summary>
         public override void SetInteractionRequired(bool required)
         {
@@ -127,7 +128,7 @@ namespace WindowStrike.RuntimeDesktop
             ApplyMousePassthrough();
             if (!clickThrough)
             {
-                ActivateGameWindow();
+                ClaimKeyboard();
             }
         }
 
@@ -150,8 +151,18 @@ namespace WindowStrike.RuntimeDesktop
         public override void ResumeKeyboardControl()
         {
             _pointerRegionInteractive = false;
-            ActivateGameWindow();
-            _clickThrough = true;
+            // Only a user-requested resume may bring an inactive app forward.
+            if (!IsReady)
+            {
+                return;
+            }
+
+            if (!IsApplicationActive)
+            {
+                SendVoidBool(_application, Selector("activateIgnoringOtherApps:"), true);
+            }
+
+            SendVoidIntPtr(_window, Selector("makeKeyAndOrderFront:"), IntPtr.Zero);
             ApplyMousePassthrough();
         }
 
@@ -181,24 +192,37 @@ namespace WindowStrike.RuntimeDesktop
 #endif
         }
 
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
         private void ConfigureOverlayWindow()
         {
-            LocateOverlayWindow();
-            if (_window == IntPtr.Zero)
+            var candidate = LocateOverlayWindow();
+            if (candidate == IntPtr.Zero)
             {
                 Debug.LogWarning("Could not locate Unity's macOS NSWindow for overlay mode.");
                 return;
             }
 
-            HideDockIcon();
+            // Keep the instance valid until its original class is restored, even
+            // if Unity closes the window before disposing this component.
+            _window = SendIntPtr(candidate, Selector("retain"));
+            _originalIgnoresMouseEvents = SendBool(_window, Selector("ignoresMouseEvents"));
+            ApplyActivationPolicy();
 
             var styleMask = SendUInt64(_window, Selector("styleMask"));
             if ((styleMask & FullScreenWindowStyle) == 0)
             {
+                _originalStyleMask = styleMask;
                 SendVoidUInt64(
                     _window,
                     Selector("setStyleMask:"),
                     BorderlessWindowStyle);
+                if (!TryEnableKeyWindow())
+                {
+                    SendVoidUInt64(_window, Selector("setStyleMask:"), styleMask);
+                    Debug.LogWarning(
+                        "Could not enable keyboard focus on the borderless overlay. " +
+                        "Restored the player's original window style.");
+                }
             }
             else
             {
@@ -209,15 +233,6 @@ namespace WindowStrike.RuntimeDesktop
                 Debug.LogWarning(
                     "Unity's macOS window is still leaving native full screen; " +
                     "preserving its style mask to avoid an AppKit crash.");
-            }
-
-            var keyableClass = EnsureKeyableWindowClass();
-            if (keyableClass != IntPtr.Zero
-                && object_setClass(_window, keyableClass) != IntPtr.Zero)
-            {
-                Debug.Log(
-                    "WindowStrike overlay can now become the macOS key window, " +
-                    "so gameplay keys no longer need Accessibility (TCC).");
             }
 
             SendVoidInt64(_window, Selector("setLevel:"), FloatingWindowLevel);
@@ -268,31 +283,34 @@ namespace WindowStrike.RuntimeDesktop
                 $"{Screen.width}x{Screen.height}; click-through={_clickThrough}.");
         }
 
-        private void LocateOverlayWindow()
+        private IntPtr LocateOverlayWindow()
         {
             var applicationClass = objc_getClass("NSApplication");
             _application = SendIntPtr(
                 applicationClass,
                 Selector("sharedApplication"));
-            _window = SendIntPtr(_application, Selector("mainWindow"));
-            if (_window == IntPtr.Zero)
+            var candidate = SendIntPtr(_application, Selector("mainWindow"));
+            if (candidate == IntPtr.Zero)
             {
-                _window = SendIntPtr(_application, Selector("keyWindow"));
+                candidate = SendIntPtr(_application, Selector("keyWindow"));
             }
 
-            if (_window == IntPtr.Zero)
+            if (candidate == IntPtr.Zero)
             {
                 var windows = SendIntPtr(_application, Selector("windows"));
                 if (windows != IntPtr.Zero
                     && SendUInt64(windows, Selector("count")) > 0)
                 {
-                    _window = SendIntPtrUInt64(
+                    candidate = SendIntPtrUInt64(
                         windows,
                         Selector("objectAtIndex:"),
                         0);
                 }
             }
+
+            return candidate;
         }
+#endif
 
         private void ApplyWindowTransparency()
         {
@@ -389,118 +407,116 @@ namespace WindowStrike.RuntimeDesktop
             }
         }
 
-        private void ApplyMousePassthrough()
+        protected override void ApplyMousePassthrough()
         {
             if (_window != IntPtr.Zero)
             {
                 SendVoidBool(
                     _window,
                     Selector("setIgnoresMouseEvents:"),
-                    _clickThrough && !_pointerRegionInteractive);
+                    (_clickThrough || RegionOnly) && !_pointerRegionInteractive);
             }
         }
 
         /// <summary>
-        /// Takes the keyboard without taking the mouse. The overlay stays
-        /// click-through, so the desktop under it keeps working, but the Unity
-        /// view becomes the first responder and `Input.GetKey` starts
-        /// delivering events.
+        /// Gives a foreground player keyboard focus without taking the mouse
+        /// or interrupting another app during a delayed overlay setup.
         /// </summary>
         public void ClaimKeyboard()
         {
-            ActivateGameWindow();
+            if (!IsReady || !IsApplicationActive)
+            {
+                return;
+            }
+
+            var current = SendIntPtr(_application, Selector("keyWindow"));
+            if (current == IntPtr.Zero)
+            {
+                SendVoid(_window, Selector("makeKeyWindow"));
+            }
         }
 
-        /// <summary>
-        /// Unity's player window is borderless, and a borderless `NSWindow`
-        /// answers NO to `canBecomeKeyWindow`. Without a key window macOS never
-        /// delivers key events to the Unity view, so every gameplay key reads
-        /// as released however hard the player presses - which is exactly the
-        /// "controls do not respond" symptom.
-        ///
-        /// The alternative is polling the keyboard globally through
-        /// Accessibility (TCC). That is what an earlier build did, and it fails
-        /// here for two reasons: the app is ad-hoc signed, so every rebuild
-        /// changes its CDHash and invalidates the grant, and macOS 26 also
-        /// gates raw key state behind the same prompt. Swapping the window
-        /// class needs no permission at all.
-        /// </summary>
-        private static IntPtr EnsureKeyableWindowClass()
-        {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            const string className = "WindowStrikeKeyableWindow";
-            var existing = objc_getClass(className);
+        // NSWindow's borderless default may reject keyboard focus. Preserve
+        // Unity's actual subclass (including its event handlers and ivars).
+        private bool TryEnableKeyWindow()
+        {
+            var canBecomeKey = Selector("canBecomeKeyWindow");
+            var canBecomeMain = Selector("canBecomeMainWindow");
+            if (SendBool(_window, canBecomeKey) && SendBool(_window, canBecomeMain))
+            {
+                return true;
+            }
+
+            var nativeClass = object_getClass(_window);
+            if (nativeClass == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            var subclass = GetKeyableClass(nativeClass, canBecomeKey, canBecomeMain);
+            if (subclass == IntPtr.Zero || object_getClass(_window) != nativeClass)
+            {
+                return false;
+            }
+
+            _originalWindowClass = object_setClass(_window, subclass);
+            if (_originalWindowClass == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            _keyableWindowClass = subclass;
+            return true;
+        }
+
+        // AppKit setup and teardown run on the main thread. Registered classes
+        // and their callback must remain alive across scene reloads.
+        private static readonly BoolGetter CanBecomeKey = CanBecomeKeyWindow;
+
+        private static IntPtr GetKeyableClass(
+            IntPtr nativeClass, IntPtr canBecomeKey, IntPtr canBecomeMain)
+        {
+            var name = "WindowStrikeKeyable_" + nativeClass.ToInt64().ToString("X");
+            var existing = objc_getClass(name);
             if (existing != IntPtr.Zero)
             {
-                return existing;
+                return class_getSuperclass(existing) == nativeClass ? existing : IntPtr.Zero;
             }
 
-            var baseClass = objc_getClass("NSWindow");
-            if (baseClass == IntPtr.Zero)
-            {
-                return IntPtr.Zero;
-            }
-
-            var subclass = objc_allocateClassPair(baseClass, className, UIntPtr.Zero);
+            var callback = Marshal.GetFunctionPointerForDelegate(CanBecomeKey);
+            var subclass = objc_allocateClassPair(nativeClass, name, UIntPtr.Zero);
             if (subclass == IntPtr.Zero)
             {
                 return IntPtr.Zero;
             }
 
-            _canBecomeKeyDelegate = CanBecomeKeyWindow;
-            _canBecomeKeyPointer = Marshal.GetFunctionPointerForDelegate(
-                _canBecomeKeyDelegate);
-            var types = "c@:";
-            if (!class_addMethod(
-                    subclass,
-                    Selector("canBecomeKeyWindow"),
-                    _canBecomeKeyPointer,
-                    types)
-                || !class_addMethod(
-                    subclass,
-                    Selector("canBecomeMainWindow"),
-                    _canBecomeKeyPointer,
-                    types))
+            if (!AddFocusOverride(nativeClass, subclass, canBecomeKey, callback)
+                || !AddFocusOverride(nativeClass, subclass, canBecomeMain, callback))
             {
-                Debug.LogWarning(
-                    "Could not install the key-window methods on the overlay.");
+                objc_disposeClassPair(subclass);
                 return IntPtr.Zero;
             }
 
             objc_registerClassPair(subclass);
             return subclass;
-#else
-            return IntPtr.Zero;
-#endif
         }
 
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        private static bool AddFocusOverride(
+            IntPtr nativeClass, IntPtr subclass, IntPtr selector, IntPtr callback)
+        {
+            // Use the inherited Objective-C BOOL encoding on both Intel and ARM.
+            var method = class_getInstanceMethod(nativeClass, selector);
+            var types = method == IntPtr.Zero ? IntPtr.Zero : method_getTypeEncoding(method);
+            return types != IntPtr.Zero && class_addMethod(subclass, selector, callback, types);
+        }
+
+        [AOT.MonoPInvokeCallback(typeof(BoolGetter))]
         private static bool CanBecomeKeyWindow(IntPtr self, IntPtr command)
         {
             return true;
         }
 #endif
-
-        private void ActivateGameWindow()
-        {
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            if (_application != IntPtr.Zero)
-            {
-                SendVoidBool(
-                    _application,
-                    Selector("activateIgnoringOtherApps:"),
-                    true);
-            }
-
-            if (_window != IntPtr.Zero)
-            {
-                SendVoidIntPtr(
-                    _window,
-                    Selector("makeKeyAndOrderFront:"),
-                    IntPtr.Zero);
-            }
-#endif
-        }
 
         /// <summary>
         /// Whether this build keeps a Dock icon. A hidden (accessory) app cannot
@@ -510,39 +526,58 @@ namespace WindowStrike.RuntimeDesktop
         /// </summary>
         public bool KeepDockIcon { get; set; } = true;
 
-        private void HideDockIcon()
-        {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        private void ApplyActivationPolicy()
+        {
             if (_application == IntPtr.Zero)
             {
                 return;
             }
 
-            if (!_hasOriginalActivationPolicy)
-            {
-                _originalActivationPolicy = SendInt64(
-                    _application,
-                    Selector("activationPolicy"));
-                _hasOriginalActivationPolicy = true;
-            }
-
             var policy = KeepDockIcon
                 ? RegularActivationPolicy
                 : AccessoryActivationPolicy;
-            if (!SendBoolInt64(
-                    _application,
-                    Selector("setActivationPolicy:"),
-                    policy))
+            _originalActivationPolicy = SendInt64(_application, Selector("activationPolicy"));
+            if (policy == _originalActivationPolicy)
+            {
+                return;
+            }
+
+            _hasOriginalActivationPolicy = SendBoolInt64(
+                _application, Selector("setActivationPolicy:"), policy);
+            if (!_hasOriginalActivationPolicy)
             {
                 Debug.LogWarning(
                     "Could not set the macOS activation policy to " + policy + ".");
             }
-#endif
         }
+#endif
 
         private void OnDestroy()
         {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            if (_window != IntPtr.Zero)
+            {
+                SendVoidBool(
+                    _window, Selector("setIgnoresMouseEvents:"), _originalIgnoresMouseEvents);
+                if (_originalStyleMask != BorderlessWindowStyle
+                    && SendBool(_window, Selector("isVisible"))
+                    && SendUInt64(_window, Selector("styleMask")) == BorderlessWindowStyle)
+                {
+                    SendVoidUInt64(_window, Selector("setStyleMask:"), _originalStyleMask);
+                }
+
+                // Preserve any newer subclass installed by Unity or AppKit.
+                if (_originalWindowClass != IntPtr.Zero
+                    && object_getClass(_window) == _keyableWindowClass)
+                {
+                    object_setClass(_window, _originalWindowClass);
+                }
+
+                SendVoid(_window, Selector("release"));
+                _window = IntPtr.Zero;
+            }
+
             if (_application != IntPtr.Zero && _hasOriginalActivationPolicy)
             {
                 SendBoolInt64(
@@ -566,6 +601,18 @@ namespace WindowStrike.RuntimeDesktop
         private static extern IntPtr objc_getClass(string name);
 
         [DllImport(ObjectiveCLibrary)]
+        private static extern IntPtr object_getClass(IntPtr instance);
+
+        [DllImport(ObjectiveCLibrary)]
+        private static extern IntPtr class_getSuperclass(IntPtr cls);
+
+        [DllImport(ObjectiveCLibrary)]
+        private static extern IntPtr class_getInstanceMethod(IntPtr cls, IntPtr selector);
+
+        [DllImport(ObjectiveCLibrary)]
+        private static extern IntPtr method_getTypeEncoding(IntPtr method);
+
+        [DllImport(ObjectiveCLibrary)]
         private static extern IntPtr objc_allocateClassPair(
             IntPtr superclass,
             string name,
@@ -573,6 +620,9 @@ namespace WindowStrike.RuntimeDesktop
 
         [DllImport(ObjectiveCLibrary)]
         private static extern void objc_registerClassPair(IntPtr cls);
+
+        [DllImport(ObjectiveCLibrary)]
+        private static extern void objc_disposeClassPair(IntPtr cls);
 
         [DllImport(ObjectiveCLibrary)]
         private static extern IntPtr object_setClass(IntPtr instance, IntPtr cls);
@@ -583,7 +633,7 @@ namespace WindowStrike.RuntimeDesktop
             IntPtr cls,
             IntPtr name,
             IntPtr implementation,
-            string types);
+            IntPtr types);
 
         [DllImport(ObjectiveCLibrary)]
         private static extern IntPtr sel_registerName(string name);

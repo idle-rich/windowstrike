@@ -6,171 +6,106 @@ using UnityEngine;
 namespace ChildhoodForge
 {
     /// <summary>
-    /// Frame watchdog that writes a heartbeat from a background thread. It exists
-    /// because "the controls stopped working" has four very different causes and
-    /// only a heartbeat can tell them apart after the fact:
-    ///
-    /// | Heartbeat | Meaning |
-    /// | --- | --- |
-    /// | frames keep rising | the loop is alive; the problem is input or game state |
-    /// | heartbeat continues, `frames` frozen | the main thread hung |
-    /// | heartbeat stops too | macOS suspended the whole app (App Nap, sleep) |
-    /// | file never written | the build never reached the game bootstrap |
-    ///
-    /// On by default in a macOS standalone build (`-forgeNoDiag` turns it off)
-    /// because the interesting failures cannot be reproduced in the editor. Other
-    /// platforms only write it when `-forgeDiag` is passed.
-    ///
-    /// Usage, from the game bootstrap:
-    ///
-    /// ```csharp
-    /// ForgeDiagnostics.Start();
-    /// // every frame
-    /// ForgeDiagnostics.Tick();
-    /// // a few times a second, whatever you will want to know later
-    /// ForgeDiagnostics.Report(
-    ///     $"move={move} held={held} os={heldNative} unity={heldUnity} "
-    ///     + $"focus={(Application.isFocused ? 1 : 0)} paused={paused} run={state}");
-    /// ```
+    /// Opt-in heartbeat. A worker can still report a stationary frame counter
+    /// while the main loop is blocked. All Unity reads stay on the main thread.
     /// </summary>
-    public static class ForgeDiagnostics
+    internal sealed class ForgeDiagnostics : IDisposable
     {
-        private const int HeartbeatIntervalMilliseconds = 5000;
+        private const int IntervalMs = 5000;
         private const long MaxLogBytes = 256 * 1024;
+        private readonly string _path;
+        private readonly Timer _timer;
+        private volatile int _frames;
+        private volatile bool _focused;
+        private volatile bool _manualPause;
+        private volatile bool _focusPause;
+        private int _unityInput;
+        private int _nativeInput;
+        private int _lastFrame;
+        private int _writing;
+        private volatile bool _disposed;
 
-        private static volatile int _frames;
-        private static volatile string _state = "not sampled yet";
-        private static volatile bool _running;
-        private static int _lastReportFrame = -1000;
-        private static string _path;
-
-        /// <summary>Full path of the log, once <see cref="Start"/> has run.</summary>
-        public static string Path => _path;
-
-        public static void Start()
+        private ForgeDiagnostics(string path)
         {
-            if (_running || HasArgument("-forgeNoDiag"))
-            {
-                return;
-            }
+            _path = path;
+            _timer = new Timer(Write, null, IntervalMs, IntervalMs);
+        }
 
-#if !UNITY_STANDALONE_OSX || UNITY_EDITOR
-            if (!HasArgument("-forgeDiag"))
+        public static ForgeDiagnostics Start()
+        {
+            var args = Environment.GetCommandLineArgs();
+            if (Array.IndexOf(args, "-forgeDiag") < 0 || Array.IndexOf(args, "-forgeNoDiag") >= 0)
             {
-                return;
+                return null;
             }
-#endif
-
-            _path = System.IO.Path.Combine(
-                Application.persistentDataPath,
-                "forge-diag.log");
 
             try
             {
-                File.AppendAllText(
-                    _path,
-                    $"--- diag session {DateTime.Now:yyyy-MM-dd HH:mm:ss} ---"
-                    + Environment.NewLine);
+                var path = Path.Combine(Application.persistentDataPath, "forge-diag.log");
+                File.AppendAllText(path, $"--- {DateTime.UtcNow:O} ---{Environment.NewLine}");
+                return new ForgeDiagnostics(path);
             }
-            catch (Exception exception)
+            catch (Exception error)
             {
-                Debug.LogWarning($"[Forge] diag log unavailable: {exception.Message}");
+                Debug.LogWarning($"[Forge] Diagnostics unavailable: {error.Message}");
+                return null;
+            }
+        }
+
+        public void Tick(bool focused, bool manualPause, bool focusPause)
+        {
+            _focused = focused;
+            _manualPause = manualPause;
+            _focusPause = focusPause;
+            _frames++;
+        }
+
+        public void RecordInput(bool unity, bool native)
+        {
+            if (unity) Interlocked.Exchange(ref _unityInput, 1);
+            if (native) Interlocked.Exchange(ref _nativeInput, 1);
+        }
+
+        public void Dispose()
+        {
+            _disposed = true;
+            _timer.Dispose();
+        }
+
+        private void Write(object state)
+        {
+            if (_disposed || Interlocked.Exchange(ref _writing, 1) != 0)
+            {
                 return;
             }
 
-            _running = true;
-            Debug.Log($"[Forge] diagnostics writing to {_path}");
-
-            var thread = new Thread(Loop)
+            try
             {
-                IsBackground = true,
-                Name = "ForgeDiag"
-            };
-            thread.Start();
-        }
-
-        /// <summary>
-        /// Records what the main thread sees right now. Rate limited to roughly
-        /// four times a second: a heartbeat is a snapshot, not a trace.
-        /// </summary>
-        public static void Report(string state)
-        {
-            if (!_running || Time.frameCount - _lastReportFrame < 15)
-            {
-                return;
-            }
-
-            _lastReportFrame = Time.frameCount;
-            _state = state;
-        }
-
-        /// <summary>Counts one frame. Call once per Update.</summary>
-        public static void Tick()
-        {
-            if (_running)
-            {
-                _frames++;
-            }
-        }
-
-        private static void Loop()
-        {
-            var previousFrames = 0;
-            var stalledSamples = 0;
-
-            while (_running)
-            {
-                Thread.Sleep(HeartbeatIntervalMilliseconds);
                 var frames = _frames;
-                var delta = frames - previousFrames;
-                previousFrames = frames;
-
-                stalledSamples = delta == 0 ? stalledSamples + 1 : 0;
-
-                var line = $"{DateTime.Now:HH:mm:ss} frames={frames} "
-                           + $"delta={delta}/{HeartbeatIntervalMilliseconds / 1000}s "
-                           + (delta == 0
-                               ? $"MAIN THREAD STALLED {stalledSamples} samples"
-                               : "ok")
-                           + $" | {_state}";
-
-                try
+                var line = $"{DateTime.UtcNow:O} frames={frames} delta={frames - _lastFrame}"
+                    + $" focus={_focused} manualPause={_manualPause} focusPause={_focusPause}"
+                    + $" unityInput={Interlocked.Exchange(ref _unityInput, 0) != 0}"
+                    + $" nativeInput={Interlocked.Exchange(ref _nativeInput, 0) != 0}"
+                    + Environment.NewLine;
+                _lastFrame = frames;
+                if (new FileInfo(_path).Length >= MaxLogBytes)
                 {
-                    var info = new FileInfo(_path);
-                    if (info.Exists && info.Length > MaxLogBytes)
-                    {
-                        File.WriteAllText(
-                            _path,
-                            $"--- diag log trimmed {DateTime.Now:yyyy-MM-dd HH:mm:ss} ---"
-                            + Environment.NewLine);
-                    }
-
-                    File.AppendAllText(_path, line + Environment.NewLine);
+                    File.WriteAllText(_path, line);
                 }
-                catch
+                else
                 {
-                    // Diagnostics must never take the game down.
+                    File.AppendAllText(_path, line);
                 }
             }
-        }
-
-        /// <summary>
-        /// `open --args` does not reach a Unity build: the player receives its own
-        /// argument list, so launch the inner executable directly when a flag has
-        /// to arrive. Defaults are the other way around for exactly this reason.
-        /// </summary>
-        private static bool HasArgument(string flag)
-        {
-            var arguments = Environment.GetCommandLineArgs();
-            for (var index = 0; index < arguments.Length; index++)
+            catch (Exception)
             {
-                if (string.Equals(arguments[index], flag, StringComparison.Ordinal))
-                {
-                    return true;
-                }
+                // A missing or unwritable diagnostic log must not stop gameplay.
+                Dispose();
             }
-
-            return false;
+            finally
+            {
+                Interlocked.Exchange(ref _writing, 0);
+            }
         }
     }
 }

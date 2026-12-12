@@ -5,182 +5,138 @@ using UnityEngine;
 namespace ChildhoodForge
 {
     /// <summary>
-    /// Optional focus-independent action keys for a desktop overlay game.
-    ///
-    /// `OverlayKeyboardFocus` is the baseline: it makes the window keyable and
-    /// handles focus loss without any permission. This class is the additional
-    /// path for a game that must keep reading its own keys while another
-    /// application is focused. It combines Unity's key state with the OS query,
-    /// so either source can answer.
-    ///
-    /// It asks the OS for the state of the game's own keys and only ever reads
-    /// the handful a recipe uses; nothing is captured, recorded or forwarded,
-    /// and no key is posted. Whether the OS answers for a non-focused process is
-    /// version dependent, so verify it on the target machine instead of assuming
-    /// it.
-    ///
-    /// Call <see cref="Sample"/> once per frame (it is frame-guarded, so extra
-    /// calls are harmless) before reading any of the values below.
+    /// Sample each bound key in Update. A focused standalone overlay may miss
+    /// Unity events, so also check that exact key on the OS, once per frame.
+    /// Unmapped keys and the Editor use just Unity. No background polling.
     /// </summary>
     public static class DesktopActionInput
     {
-        // macOS virtual key codes for exactly the keys the recipes use.
-        public const ushort MacA = 0;
-        public const ushort MacS = 1;
-        public const ushort MacD = 2;
-        public const ushort MacW = 13;
-        public const ushort MacR = 15;
-        public const ushort MacP = 35;
-        public const ushort MacJ = 38;
-        public const ushort MacK = 40;
-        public const ushort MacSpace = 49;
-        public const ushort MacEscape = 53;
-        public const ushort MacLeftArrow = 123;
-        public const ushort MacRightArrow = 124;
-        public const ushort MacDownArrow = 125;
-        public const ushort MacUpArrow = 126;
-
-        private const string ApplicationServices =
-            "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
-        private const int CombinedSessionState = 0;
-
-        private static readonly Dictionary<ushort, bool> Previous = new Dictionary<ushort, bool>();
-        private static int _sampledFrame = -1;
-        private static bool _loggedFirstInput;
-
-        /// <summary>WASD and the arrow keys, normalized; the shared move scheme.</summary>
-        public static Vector2 MoveAxis { get; private set; }
-
-        /// <summary>`J` or `Space`, held.</summary>
-        public static bool Fire { get; private set; }
-
-        /// <summary>`Esc`, edge-triggered.</summary>
-        public static bool PausePressed { get; private set; }
-
-        /// <summary>`R`, edge-triggered.</summary>
-        public static bool RestartPressed { get; private set; }
-
-        /// <summary>`P`, edge-triggered; the simulator's "add a window" key.</summary>
-        public static bool AddWindowPressed { get; private set; }
-
-        /// <summary>
-        /// Samples the standard action keys for this frame and updates
-        /// <see cref="MoveAxis"/>, <see cref="Fire"/> and the edge flags.
-        /// </summary>
-        public static void Sample()
+        private struct KeySample
         {
-            if (_sampledFrame == Time.frameCount)
-            {
-                return;
-            }
-
-            _sampledFrame = Time.frameCount;
-
-            var x = 0f;
-            var y = 0f;
-
-            if (Held(KeyCode.A, MacA) || Held(KeyCode.LeftArrow, MacLeftArrow))
-            {
-                x -= 1f;
-            }
-
-            if (Held(KeyCode.D, MacD) || Held(KeyCode.RightArrow, MacRightArrow))
-            {
-                x += 1f;
-            }
-
-            if (Held(KeyCode.S, MacS) || Held(KeyCode.DownArrow, MacDownArrow))
-            {
-                y -= 1f;
-            }
-
-            if (Held(KeyCode.W, MacW) || Held(KeyCode.UpArrow, MacUpArrow))
-            {
-                y += 1f;
-            }
-
-            var move = new Vector2(x, y);
-            MoveAxis = move.sqrMagnitude > 1f ? move.normalized : move;
-
-            Fire = Held(KeyCode.J, MacJ) || Held(KeyCode.Space, MacSpace);
-
-            PausePressed = Pressed(KeyCode.Escape, MacEscape);
-            RestartPressed = Pressed(KeyCode.R, MacR);
-            AddWindowPressed = Pressed(KeyCode.P, MacP);
-
-            LogFirstInput();
+            public int Frame;
+            public bool Held;
+            public bool Pressed;
+            public bool WaitForRelease;
         }
 
-        /// <summary>Held this frame, focused or not.</summary>
-        public static bool Held(KeyCode unityKey, ushort macKey)
-        {
-            return Input.GetKey(unityKey) || NativeDown(macKey);
-        }
+        private static readonly Dictionary<KeyCode, KeySample> Samples =
+            new Dictionary<KeyCode, KeySample>();
+        private static int _resetFrame = -1;
 
-        /// <summary>
-        /// Went down since the previous call. Call once per frame; `Sample`
-        /// already does and exposes the stable properties above.
-        /// </summary>
-        public static bool Pressed(KeyCode unityKey, ushort macKey)
-        {
-            var isDown = Held(unityKey, macKey);
-            Previous.TryGetValue(macKey, out var wasDown);
-            Previous[macKey] = isDown;
-            return Input.GetKeyDown(unityKey) || (isDown && !wasDown);
-        }
+        public static bool Held(KeyCode key) => Read(key).Held;
+        public static bool Pressed(KeyCode key) => Read(key).Pressed;
 
-        /// <summary>Clears edge state; call after a pause or scene reload.</summary>
+        // Only the pause owner may check its own shortcuts during a manual pause.
+        internal static bool ShortcutPressed(KeyCode key) => Read(key, true).Pressed;
+
         public static void Reset()
         {
-            Previous.Clear();
-            MoveAxis = Vector2.zero;
-            Fire = false;
-            PausePressed = false;
-            RestartPressed = false;
-            AddWindowPressed = false;
+            Samples.Clear();
+            _resetFrame = Time.frameCount;
         }
 
-        private static bool NativeDown(ushort macKey)
+        private static KeySample Read(KeyCode key, bool shortcut = false)
+        {
+            var focus = OverlayKeyboardFocus.Instance;
+            if (key == KeyCode.None || !(focus != null ? focus.HasKeyboardFocus : Application.isFocused)
+                || (!shortcut && focus != null && focus.IsPaused))
+            {
+                return default;
+            }
+
+            var frame = Time.frameCount;
+            var previous = Samples.TryGetValue(key, out var sample);
+            if (previous && sample.Frame == frame)
+            {
+                return sample;
+            }
+
+            var unityHeld = Input.GetKey(key);
+            var unityPressed = Input.GetKeyDown(key);
+            var nativeHeld = NativeDown(key);
+            if (focus != null)
+            {
+                focus.RecordInput(unityHeld || unityPressed, nativeHeld);
+            }
+
+            // A key held across focus changes or a pause must be released
+            // before it can move anything, resume the game, or trigger quit.
+            var down = unityHeld || nativeHeld;
+            if (!previous || sample.Frame != frame - 1)
+            {
+                sample.WaitForRelease = down && !unityPressed;
+            }
+
+            sample.WaitForRelease = down && (sample.WaitForRelease || frame == _resetFrame);
+            sample.Pressed = !sample.WaitForRelease && frame != _resetFrame
+                && (down ? !sample.Held : unityPressed);
+            sample.Frame = frame;
+            sample.Held = down && !sample.WaitForRelease;
+            Samples[key] = sample;
+            return sample;
+        }
+
+        private static bool NativeDown(KeyCode key)
         {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            return CGEventSourceKeyState(CombinedSessionState, macKey);
+            int code = MacKey(key);
+            return code >= 0 && CGEventSourceKeyState(0, (ushort)code);
+#elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            int code = WindowsKey(key);
+            return code >= 0 && (GetAsyncKeyState(code) & 0x8000) != 0;
 #else
             return false;
 #endif
         }
 
-        /// <summary>
-        /// One log line the first time a key is seen, so "nothing responds" can
-        /// be told apart from "no key was pressed" without a debugger.
-        /// </summary>
-        private static void LogFirstInput()
-        {
-            if (_loggedFirstInput)
-            {
-                return;
-            }
-
-            if (MoveAxis.sqrMagnitude <= 0f
-                && !Fire
-                && !PausePressed
-                && !RestartPressed
-                && !AddWindowPressed)
-            {
-                return;
-            }
-
-            _loggedFirstInput = true;
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            Debug.Log("[Forge] native keyboard input detected (focus-independent).");
-#else
-            Debug.Log("[Forge] keyboard input detected.");
-#endif
+        // ANSI virtual key codes, indexed by Unity's contiguous A-Z and 0-9.
+        private static readonly byte[] Letters =
+            { 0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6 };
+        private static readonly byte[] Digits = { 29, 18, 19, 20, 21, 23, 22, 26, 28, 25 };
+
+        private static int MacKey(KeyCode key)
+        {
+            if (key >= KeyCode.A && key <= KeyCode.Z) return Letters[key - KeyCode.A];
+            if (key >= KeyCode.Alpha0 && key <= KeyCode.Alpha9) return Digits[key - KeyCode.Alpha0];
+            switch (key)
+            {
+                case KeyCode.LeftArrow: return 123;
+                case KeyCode.RightArrow: return 124;
+                case KeyCode.DownArrow: return 125;
+                case KeyCode.UpArrow: return 126;
+                case KeyCode.Space: return 49;
+                case KeyCode.Return: return 36;
+                case KeyCode.Escape: return 53;
+                case KeyCode.F10: return 109;
+                default: return -1;
+            }
         }
 
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-        [DllImport(ApplicationServices)]
+        [DllImport("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")]
         [return: MarshalAs(UnmanagedType.I1)]
         private static extern bool CGEventSourceKeyState(int stateId, ushort keyCode);
+#elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        private static int WindowsKey(KeyCode key)
+        {
+            if (key >= KeyCode.A && key <= KeyCode.Z) return 0x41 + (key - KeyCode.A);
+            if (key >= KeyCode.Alpha0 && key <= KeyCode.Alpha9) return 0x30 + (key - KeyCode.Alpha0);
+            switch (key)
+            {
+                case KeyCode.LeftArrow: return 0x25;
+                case KeyCode.UpArrow: return 0x26;
+                case KeyCode.RightArrow: return 0x27;
+                case KeyCode.DownArrow: return 0x28;
+                case KeyCode.Space: return 0x20;
+                case KeyCode.Return: return 0x0D;
+                case KeyCode.Escape: return 0x1B;
+                case KeyCode.F10: return 0x79;
+                default: return -1;
+            }
+        }
+
+        [DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int virtualKey);
 #endif
     }
 }

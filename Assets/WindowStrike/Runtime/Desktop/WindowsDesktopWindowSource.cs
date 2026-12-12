@@ -152,12 +152,10 @@ namespace WindowStrike.RuntimeDesktop
                     return true;
                 }
 
-                if (fullBounds.Height >= MinimumVisibleWindowHeight
-                    && DesktopTopEdgeVisibilityRules.TryFindLargestVisibleSegment(
-                        fullBounds,
-                        frontWindowBounds,
-                        MinimumVisibleWindowWidth,
-                        out var visibleBounds))
+                if (DesktopWindowFilterRules.TryProjectWindow(
+                        fullBounds, frontWindowBounds,
+                        MinimumVisibleWindowWidth, MinimumVisibleWindowHeight,
+                        DesktopRuntimeProfile.UseTopEdges, out var visibleBounds))
                 {
                     var snapshot = CreateSnapshot(
                         windowId,
@@ -166,7 +164,10 @@ namespace WindowStrike.RuntimeDesktop
                     current[snapshot.WindowId] = snapshot;
                 }
 
-                frontWindowBounds.Add(fullBounds);
+                if (DesktopRuntimeProfile.UseTopEdges)
+                {
+                    frontWindowBounds.Add(fullBounds);
+                }
                 return true;
             };
 

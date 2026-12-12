@@ -3,21 +3,41 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using WindowStrike.RuntimeDesktop;
 
 namespace ChildhoodForge.EditorTools
 {
     /// <summary>
     /// Creates the minimum scene the WindowStrike desktop runtime expects:
-    /// a camera, a screen-bottom floor, and a scene named DesktopPrototype.
+    /// a camera and a scene named DesktopPrototype.
     /// </summary>
     public static class ForgeSceneBuilder
     {
         public const string ScenePath = "Assets/Forge/Scenes/DesktopPrototype.unity";
 
+        private const string EntryPath = "Assets/Forge/Runtime/ForgeGame.cs";
+
+        internal static Type EntryType()
+        {
+            var script = AssetDatabase.LoadAssetAtPath<MonoScript>(EntryPath);
+            var entry = script != null ? script.GetClass() : null;
+            if (entry == null || entry.IsAbstract || !typeof(MonoBehaviour).IsAssignableFrom(entry))
+            {
+                throw new InvalidOperationException(
+                    $"Implement the playable loop in {EntryPath} as a concrete ForgeGame MonoBehaviour first.");
+            }
+
+            return entry;
+        }
+
         [MenuItem("Forge/Rebuild Desktop Prototype Scene")]
         public static void Rebuild()
         {
-            EnsureLayer("Ground");
+            var entry = EntryType();
+            if (DesktopRuntimeProfile.UsesColliders)
+            {
+                EnsureLayer("Ground");
+            }
             Directory.CreateDirectory("Assets/Forge/Scenes");
 
             var scene = EditorSceneManager.NewScene(
@@ -35,17 +55,7 @@ namespace ChildhoodForge.EditorTools
             // the real windows remain visible behind the overlay.
             camera.backgroundColor = new Color(0.015f, 0.02f, 0.035f, 0f);
             cameraObject.AddComponent<AudioListener>();
-
-            var floor = new GameObject("Screen Bottom Floor");
-            var groundLayer = LayerMask.NameToLayer("Ground");
-            if (groundLayer >= 0)
-            {
-                floor.layer = groundLayer;
-            }
-
-            floor.transform.position = new Vector3(0f, -8.5f, 0f);
-            var collider = floor.AddComponent<BoxCollider2D>();
-            collider.size = new Vector2(80f, 2f);
+            new GameObject("Game").AddComponent(entry);
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
             {

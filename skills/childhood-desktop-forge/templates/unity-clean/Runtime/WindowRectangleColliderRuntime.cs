@@ -5,93 +5,105 @@ using WindowStrike.RuntimeDesktop;
 namespace ChildhoodForge
 {
     /// <summary>
-    /// Replaces top-edge platforms with full-window box cover for top-down
-    /// recipes. The colliders follow the window rectangle and are destroyed
-    /// when the window disappears.
+    /// Projects registry rectangles into box colliders. The desktop profile
+    /// chooses this or the edge projector. Each owns only its own children.
     /// </summary>
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(DesktopRuntime))]
     public sealed class WindowRectangleColliderRuntime : MonoBehaviour
     {
+        public string LayerName = "Ground";
+
         private readonly Dictionary<long, BoxCollider2D> _boxes =
             new Dictionary<long, BoxCollider2D>();
-
+        private readonly List<long> _removed = new List<long>();
         private DesktopRuntime _desktop;
 
         private void Awake()
         {
             _desktop = GetComponent<DesktopRuntime>();
-            var edge = GetComponent<WindowStrike.Simulation.SimulatedWindowColliderRuntime>();
-            if (edge != null)
-            {
-                edge.enabled = false;
-            }
         }
 
         private void LateUpdate()
         {
-            // The bootstrap may add the top-edge collider after this component's
-            // Awake, so keep it disabled here as well. Disabling the component
-            // stops updates; disabling its child edges removes their collision.
-            var edge = GetComponent<WindowStrike.Simulation.SimulatedWindowColliderRuntime>();
-            if (edge != null && edge.enabled)
+            var camera = Camera.main;
+            if (_desktop == null || _desktop.Registry == null || camera == null
+                || Screen.width < 1 || Screen.height < 1)
             {
-                edge.enabled = false;
+                ClearBoxes();
+                return;
             }
 
-            var edgeColliders = GetComponentsInChildren<EdgeCollider2D>(true);
-            for (var index = 0; index < edgeColliders.Length; index++)
+            var registry = _desktop.Registry;
+            var space = _desktop.CoordinateSpaceBounds;
+            var layer = LayerMask.NameToLayer(LayerName);
+            foreach (var platform in registry.Platforms)
             {
-                if (edgeColliders[index].enabled)
+                var id = platform.WindowId;
+                if (!_boxes.TryGetValue(id, out var box) || box == null)
                 {
-                    edgeColliders[index].enabled = false;
+                    var child = new GameObject($"Window Rectangle #{id}");
+                    child.transform.SetParent(transform, false);
+                    box = child.AddComponent<BoxCollider2D>();
+                    _boxes[id] = box;
+                }
+
+                var rect = DesktopRectMapper.ToWorldRect(space, camera, platform.Bounds);
+                if (layer >= 0 && box.gameObject.layer != layer)
+                {
+                    box.gameObject.layer = layer;
+                }
+
+                if (box.transform.position != (Vector3)rect.center)
+                {
+                    box.transform.position = rect.center;
+                }
+
+                if (box.size != rect.size)
+                {
+                    box.size = rect.size;
                 }
             }
 
-            if (_desktop == null
-                || _desktop.Registry == null
-                || Camera.main == null)
+            if (_boxes.Count == registry.Count)
             {
                 return;
             }
 
-            var camera = Camera.main;
-            var live = new HashSet<long>();
-            foreach (var platform in _desktop.Registry.Platforms)
-            {
-                live.Add(platform.WindowId);
-
-                if (!_boxes.TryGetValue(platform.WindowId, out var box))
-                {
-                    var cover = new GameObject($"Window Cover #{platform.WindowId}");
-                    cover.transform.SetParent(transform, false);
-                    var ground = LayerMask.NameToLayer("Ground");
-                    if (ground >= 0)
-                    {
-                        cover.layer = ground;
-                    }
-
-                    box = cover.AddComponent<BoxCollider2D>();
-                    _boxes.Add(platform.WindowId, box);
-                }
-
-                var rect = DesktopRectMapper.ToWorldRect(
-                    _desktop, camera, platform.Bounds);
-                box.transform.position = rect.center;
-                box.size = rect.size;
-            }
-
-            var stale = new List<long>();
+            _removed.Clear();
             foreach (var pair in _boxes)
             {
-                if (!live.Contains(pair.Key))
+                if (!registry.TryGet(pair.Key, out _))
                 {
-                    stale.Add(pair.Key);
+                    _removed.Add(pair.Key);
                 }
             }
 
-            for (var index = 0; index < stale.Count; index++)
+            foreach (var id in _removed)
             {
-                Destroy(_boxes[stale[index]].gameObject);
-                _boxes.Remove(stale[index]);
+                RemoveBox(_boxes[id]);
+                _boxes.Remove(id);
+            }
+        }
+
+        private void OnDisable() => ClearBoxes();
+
+        private void ClearBoxes()
+        {
+            foreach (var box in _boxes.Values)
+            {
+                RemoveBox(box);
+            }
+
+            _boxes.Clear();
+        }
+
+        private static void RemoveBox(BoxCollider2D box)
+        {
+            if (box != null)
+            {
+                box.enabled = false;
+                Destroy(box.gameObject);
             }
         }
     }

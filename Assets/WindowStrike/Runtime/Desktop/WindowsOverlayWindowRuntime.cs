@@ -142,7 +142,7 @@ namespace WindowStrike.RuntimeDesktop
                     + OverlayRefreshIntervalSeconds;
             }
 
-            if (Input.GetKeyDown(KeyCode.F9))
+            if (!RegionOnly && Input.GetKeyDown(KeyCode.F9))
             {
                 SetClickThrough(!_clickThrough);
             }
@@ -177,11 +177,12 @@ namespace WindowStrike.RuntimeDesktop
 
         public override void ResumeKeyboardControl()
         {
+            var previousClickThrough = _clickThrough;
             _pointerRegionInteractive = false;
             _clickThrough = false;
             ApplyMousePassthrough();
             ActivateGameWindow();
-            _clickThrough = true;
+            _clickThrough = previousClickThrough;
             ApplyMousePassthrough();
         }
 
@@ -264,7 +265,7 @@ namespace WindowStrike.RuntimeDesktop
                 SwpNoActivate | SwpFrameChanged | SwpShowWindow);
         }
 
-        private void ApplyMousePassthrough()
+        protected override void ApplyMousePassthrough()
         {
             if (_window == IntPtr.Zero)
             {
@@ -274,7 +275,7 @@ namespace WindowStrike.RuntimeDesktop
             var exStyle = ReadWindowLong(_window, GwlExStyle);
             exStyle |= WsExLayered | WsExToolWindow;
             exStyle &= ~WsExAppWindow;
-            if (_clickThrough && !_pointerRegionInteractive)
+            if ((_clickThrough || RegionOnly) && !_pointerRegionInteractive)
             {
                 exStyle |= WsExTransparent | WsExNoActivate;
             }

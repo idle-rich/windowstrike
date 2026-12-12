@@ -11,7 +11,7 @@ namespace WindowStrike.RuntimeDesktop
     /// focus; ordinary desktop clicks and window drags keep combat running.
     /// </summary>
     [DefaultExecutionOrder(-950)]
-    public sealed class MacOsKeyboardControlModeRuntime : MonoBehaviour
+    public sealed class MacOsKeyboardControlModeRuntime : DesktopKeyboardControlModeRuntimeBase
     {
         private const string ApplicationServices =
             "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
@@ -30,206 +30,63 @@ namespace WindowStrike.RuntimeDesktop
         private const ushort KeyLeftControl = 59;
         private const ushort KeyRightOption = 61;
         private const ushort KeyRightControl = 62;
-        private const float FocusDetectionArmDelaySeconds = 1f;
-        private const float TextInputCheckIntervalSeconds = 0.1f;
-        private const float ControlWidth = 196f;
-        private const float ControlHeight = 58f;
-        private const float ControlRightMargin = 12f;
+        private const uint DirectObject = 0x2D2D2D2D; // '----'
+        private const uint HotKeyIdType = 0x686B6964; // 'hkid'
+        private const int EventNotHandled = -9874;
 
-        private MacOsOverlayWindowRuntime _overlay;
-        private readonly GamePresentationVisibility _presentation =
-            new GamePresentationVisibility();
-        private float _focusDetectionArmedAt;
-        private float _nextTextInputCheckAt;
-        private float _timeScaleBeforePause = 1f;
-        private bool _audioWasPaused;
         private bool _escapeWasDown;
-        private bool _pointerOverControl;
-        private bool _resumeShortcutWasDown;
         private uint _resumeMouseDownCount;
         private int _pendingEscapeHotKeyPresses;
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
         private bool _escapeHotKeyRegistered;
         private IntPtr _escapeHotKeyReference;
         private IntPtr _escapeEventHandlerReference;
         private EventHandlerDelegate _escapeEventHandler;
+#endif
 
-        public bool IsPausedForDesktopInput { get; private set; }
+        protected override RuntimePlatform PlayerPlatform => RuntimePlatform.OSXPlayer;
 
-        private void Awake()
+        protected override void OnEnable()
         {
-            _overlay = GetComponent<MacOsOverlayWindowRuntime>();
-            _focusDetectionArmedAt = Time.realtimeSinceStartup
-                + FocusDetectionArmDelaySeconds;
+            base.OnEnable();
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
             RegisterEscapeHotKey();
-            if (!MacOsTextInputFocusDetector.RequestAuthorizationIfNeeded())
+            if (!MacOsTextInputFocusDetector.IsAuthorized())
             {
-                Debug.LogWarning(
-                    "WindowStrike needs macOS Accessibility permission to " +
-                    "auto-pause on editable text controls. Manual Esc pause " +
-                    "and resume remains available without this permission.");
+                Debug.Log("WindowStrike: auto-pause needs Accessibility. Use Esc to pause manually.");
             }
 #endif
         }
 
-        private void Update()
-        {
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            if (_overlay == null || !_overlay.IsReady)
-            {
-                return;
-            }
-
-            if (WasEscapePressed())
-            {
-                if (IsPausedForDesktopInput)
-                {
-                    ResumeKeyboardControl();
-                }
-                else
-                {
-                    PauseForDesktopInput(false);
-                }
-
-                return;
-            }
-
-            if (!IsPausedForDesktopInput)
-            {
-                if (Time.realtimeSinceStartup >= _focusDetectionArmedAt
-                    && Time.realtimeSinceStartup >= _nextTextInputCheckAt
-                    && !_overlay.IsApplicationActive
-                    && !IsLeftMouseButtonDown())
-                {
-                    _nextTextInputCheckAt = Time.realtimeSinceStartup
-                        + TextInputCheckIntervalSeconds;
-                    if (MacOsTextInputFocusDetector.IsEditableTextInputFocused())
-                    {
-                        PauseForDesktopInput(true);
-                    }
-                }
-
-                return;
-            }
-
-            var resumeShortcutIsDown = IsResumeShortcutDown();
-            if (resumeShortcutIsDown && !_resumeShortcutWasDown)
-            {
-                ResumeKeyboardControl();
-                return;
-            }
-
-            _resumeShortcutWasDown = resumeShortcutIsDown;
-
-            var pointerOverControl = _overlay.IsGlobalPointerInside(GetControlRect());
-            if (pointerOverControl != _pointerOverControl)
-            {
-                _pointerOverControl = pointerOverControl;
-                _overlay.SetPointerRegionInteractive(pointerOverControl);
-            }
-
-            var resumeMouseDownCount = GetLeftMouseDownCount();
-            if (pointerOverControl
-                && resumeMouseDownCount != _resumeMouseDownCount)
-            {
-                ResumeKeyboardControl();
-                return;
-            }
-
-            _resumeMouseDownCount = resumeMouseDownCount;
-#endif
-        }
-
-        private void OnGUI()
-        {
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            if (!IsPausedForDesktopInput)
-            {
-                return;
-            }
-
-            var rect = GetControlRect();
-            GUI.Box(rect, GUIContent.none);
-            if (GUI.Button(
-                    new Rect(rect.x + 7f, rect.y + 7f, rect.width - 14f, rect.height - 14f),
-                    "CONTINUE GAME"))
-            {
-                ResumeKeyboardControl();
-            }
-#endif
-        }
-
-        private Rect GetControlRect()
-        {
-            return new Rect(
-                Mathf.Max(8f, Screen.width - ControlWidth - ControlRightMargin),
-                Mathf.Max(80f, (Screen.height - ControlHeight) * 0.5f),
-                ControlWidth,
-                ControlHeight);
-        }
-
-        private void PauseForDesktopInput(bool causedByEditableTextFocus)
-        {
-            if (IsPausedForDesktopInput)
-            {
-                return;
-            }
-
-            IsPausedForDesktopInput = true;
-            _presentation.Hide();
-            _timeScaleBeforePause = Time.timeScale;
-            _audioWasPaused = AudioListener.pause;
-            Time.timeScale = 0f;
-            AudioListener.pause = true;
-            _resumeMouseDownCount = GetLeftMouseDownCount();
-            _resumeShortcutWasDown = IsResumeShortcutDown();
-            _escapeWasDown = IsKeyDown(KeyEscape);
-            Debug.Log(causedByEditableTextFocus
-                ? "WindowStrike paused because an editable macOS text control owns focus."
-                : "WindowStrike paused manually with Esc.");
-        }
-
-        private void ResumeKeyboardControl()
-        {
-            if (!IsPausedForDesktopInput)
-            {
-                return;
-            }
-
-            _pointerOverControl = false;
-            _overlay.SetPointerRegionInteractive(false);
-            _overlay.ResumeKeyboardControl();
-            _presentation.Restore();
-            Time.timeScale = _timeScaleBeforePause;
-            AudioListener.pause = _audioWasPaused;
-            IsPausedForDesktopInput = false;
-            _resumeShortcutWasDown = false;
-            _escapeWasDown = IsKeyDown(KeyEscape);
-            _focusDetectionArmedAt = Time.realtimeSinceStartup + 0.5f;
-            Debug.Log("WindowStrike keyboard control resumed.");
-        }
-
-        private void OnDestroy()
+        protected override void OnDisable()
         {
             UnregisterEscapeHotKey();
-            if (IsPausedForDesktopInput)
-            {
-                _overlay?.SetPointerRegionInteractive(false);
-                _presentation.Restore();
-                Time.timeScale = _timeScaleBeforePause;
-                AudioListener.pause = _audioWasPaused;
-                IsPausedForDesktopInput = false;
-            }
+            base.OnDisable();
         }
 
-        private bool WasEscapePressed()
+        protected override bool IsEditableTextInputFocused()
         {
+            return MacOsTextInputFocusDetector.IsEditableTextInputFocused();
+        }
+
+        protected override bool ReadMousePress()
+        {
+            var count = GetLeftMouseDownCount();
+            var pressed = count != _resumeMouseDownCount;
+            _resumeMouseDownCount = count;
+            return pressed;
+        }
+
+        protected override bool WasEscapePressed()
+        {
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
             if (_escapeHotKeyRegistered)
             {
                 return Interlocked.Exchange(
                     ref _pendingEscapeHotKeyPresses,
                     0) > 0;
             }
+#endif
 
             var escapeIsDown = IsKeyDown(KeyEscape);
             var pressed = Input.GetKeyDown(KeyCode.Escape)
@@ -309,6 +166,14 @@ namespace WindowStrike.RuntimeDesktop
             IntPtr eventReference,
             IntPtr userData)
         {
+            if (GetEventParameter(
+                    eventReference, DirectObject, HotKeyIdType, IntPtr.Zero,
+                    (UIntPtr)Marshal.SizeOf<EventHotKeyId>(), IntPtr.Zero, out var hotKey) != 0
+                || hotKey.Signature != EscapeHotKeySignature || hotKey.Id != EscapeHotKeyId)
+            {
+                return EventNotHandled;
+            }
+
             Interlocked.Increment(ref _pendingEscapeHotKeyPresses);
             return 0;
         }
@@ -345,7 +210,7 @@ namespace WindowStrike.RuntimeDesktop
 #endif
         }
 
-        private static bool IsLeftMouseButtonDown()
+        protected override bool IsLeftMouseButtonDown()
         {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
             return CGEventSourceButtonState(
@@ -356,7 +221,7 @@ namespace WindowStrike.RuntimeDesktop
 #endif
         }
 
-        private static bool IsResumeShortcutDown()
+        protected override bool IsResumeShortcutDown()
         {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
             var controlIsDown = IsKeyDown(KeyLeftControl)
@@ -396,6 +261,16 @@ namespace WindowStrike.RuntimeDesktop
 
         [DllImport(Carbon)]
         private static extern IntPtr GetApplicationEventTarget();
+
+        [DllImport(Carbon)]
+        private static extern int GetEventParameter(
+            IntPtr eventReference,
+            uint name,
+            uint type,
+            IntPtr actualType,
+            UIntPtr bufferSize,
+            IntPtr actualSize,
+            out EventHotKeyId value);
 
         [DllImport(Carbon)]
         private static extern int InstallEventHandler(
