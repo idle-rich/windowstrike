@@ -9,18 +9,6 @@ on:
       slug:
         required: true
         type: string
-      target:
-        required: true
-        type: string
-      method:
-        required: true
-        type: string
-      cache:
-        required: true
-        type: string
-      extension:
-        required: true
-        type: string
       build_type:
         required: true
         type: string
@@ -46,62 +34,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-
-      - name: Free disk space
-        if: runner.os == 'Linux'
-        run: |
-          # Unity's package cache plus Library can exceed the runner's default
-          # free space on a cold build. Remove preinstalled toolchains the build
-          # does not use and prune cached Docker images before pulling Unity.
-          sudo rm -rf /usr/share/dotnet &
-          sudo rm -rf /usr/local/lib/android &
-          sudo rm -rf /opt/ghc &
-          sudo rm -rf /opt/hostedtoolcache/CodeQL &
-          wait
-          sudo docker image prune --all --force
-          df -h
-
-      - name: Resolve build metadata
-        id: metadata
-        shell: bash
-        run: |
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            version="${GITHUB_REF_NAME#v}"
-          else
-            version="1.0.${GITHUB_RUN_NUMBER}"
-          fi
-
-          build_options="-windowstrikeRelease"
-          package_suffix=""
-          if [[ "${{ inputs.build_type }}" == "development" ]]; then
-            build_options=""
-            package_suffix="-dev"
-          fi
-
-          package_basename="WindowStrike-$version-${{ inputs.slug }}${package_suffix}"
-          echo "WINDOWSTRIKE_VERSION=$version" >> "$GITHUB_ENV"
-          echo "PACKAGE_BASENAME=$package_basename" >> "$GITHUB_ENV"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "package=$package_basename" >> "$GITHUB_OUTPUT"
-          echo "buildOptions=$build_options" >> "$GITHUB_OUTPUT"
-
-      # The self-hosted macOS runner uses the locally installed, licensed Unity
-      # editor, so no credential validation is needed.
-
-      - name: Restore Unity Library cache
-        uses: actions/cache@v4
-        with:
-          path: Library
-          # Key on package/project inputs only. Code and asset changes are
-          # reimported incrementally by Unity; including Assets/** here forced
-          # a fresh 675 MB cache upload on every code change.
-          key: unity-2021.3.19f1-${{ inputs.cache }}-${{ hashFiles('Packages/packages-lock.json', 'Packages/manifest.json', 'ProjectSettings/**') }}
-          restore-keys: |
-            unity-2021.3.19f1-${{ inputs.cache }}-
+          persist-credentials: false
 
       - name: Check macOS signing identity
-        if: inputs.sign_macos && inputs.target == 'StandaloneOSX'
+        if: inputs.sign_macos && inputs.slug == 'macOS'
         shell: bash
         env:
           SIGN_ID: ${{ vars.WINDOWSTRIKE_MAC_SIGN_IDENTITY }}
@@ -111,40 +47,30 @@ jobs:
             exit 1
           fi
 
-      - name: Build ${{ inputs.name }} player
+      - name: Build and verify ${{ inputs.name }} package
+        id: player
         shell: bash
         env:
           WINDOWSTRIKE_MAC_SIGN_IDENTITY: ${{ inputs.sign_macos && vars.WINDOWSTRIKE_MAC_SIGN_IDENTITY || '' }}
           WINDOWSTRIKE_REQUIRE_MAC_SIGNING: ${{ inputs.sign_macos && '1' || '0' }}
-          UNITY_EDITOR: ${{ vars.UNITY_EDITOR || '/Applications/Unity/Hub/Editor/2021.3.19f1/Unity.app/Contents/MacOS/Unity' }}
+          UNITY_EDITOR: ${{ vars.UNITY_EDITOR }}
+          PLATFORM: ${{ inputs.slug }}
+          BUILD_TYPE: ${{ inputs.build_type }}
         run: |
-          set +e
-          "$UNITY_EDITOR" -batchmode -nographics -quit \
-            -projectPath "$GITHUB_WORKSPACE" \
-            -buildTarget "${{ inputs.target }}" \
-            -windowstrikeVersion "${{ steps.metadata.outputs.version }}" \
-            ${{ steps.metadata.outputs.buildOptions }} \
-            -executeMethod "${{ inputs.method }}" \
-            -logFile "$GITHUB_WORKSPACE/build-${{ inputs.slug }}.log"
-          status=$?
-          set -e
-          if [ "$status" -ne 0 ]; then
-            tail -200 "$GITHUB_WORKSPACE/build-${{ inputs.slug }}.log" || true
-            exit "$status"
+          version="1.0.${GITHUB_RUN_NUMBER}"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
           fi
-
-      - name: Package macOS app
-        if: inputs.target == 'StandaloneOSX'
-        run: tar -czf "${PACKAGE_BASENAME}.tar.gz" -C Builds/macOS WindowStrike.app
-
-      - name: Package Windows app
-        if: inputs.target == 'StandaloneWindows64'
-        run: cd Builds && zip -r "../${PACKAGE_BASENAME}.zip" Windows
+          options=()
+          if [[ "$BUILD_TYPE" == development ]]; then
+            options+=(--development)
+          fi
+          python3 -I scripts/build_player.py "$PLATFORM" "$version" "${options[@]}"
 
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:
           name: windowstrike-${{ inputs.slug }}
-          path: ${{ steps.metadata.outputs.package }}.${{ inputs.extension }}
+          path: ${{ steps.player.outputs.package }}
           if-no-files-found: error
           retention-days: 30

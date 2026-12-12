@@ -38,6 +38,9 @@ jobs:
           --configuration Release
           --nologo
 
+      - name: Test desktop package privacy checks
+        run: python3 -I scripts/test_build_player.py
+
       - name: Test desktop scaffold combinations and generated Core suites
         env:
           FORGE_DOTNET: dotnet

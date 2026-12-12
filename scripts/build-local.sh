@@ -4,7 +4,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="1.0.0"
 RELEASE=0
-CLEAN=0
 GH_REPO="${GH_REPO:-idle-rich/windowstrike}"
 UNITY_EDITOR="${UNITY_EDITOR:-/Applications/Unity/Hub/Editor/2021.3.19f1/Unity.app/Contents/MacOS/Unity}"
 
@@ -15,7 +14,7 @@ Usage: scripts/build-local.sh [options]
 Options:
   --version <version>   Package version (default: 1.0.0)
   --release             Create/update a GitHub Release after building
-  --clean               Remove Library/ and Builds/ before building
+  --clean               Accepted for compatibility; every build is isolated
   -h, --help            Show this help
 
 Environment:
@@ -38,7 +37,6 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --clean)
-      CLEAN=1
       shift
       ;;
     -h|--help)
@@ -70,11 +68,6 @@ if [[ "$RELEASE" == 1 ]]; then
   fi
 fi
 
-if [[ "$CLEAN" == 1 ]]; then
-  echo "Removing Library/ and Builds/ for a clean build..."
-  rm -rf Library Builds
-fi
-
 DOTNET_BIN="${DOTNET:-dotnet}"
 if command -v "$DOTNET_BIN" >/dev/null 2>&1; then
   echo "Running Core tests..."
@@ -84,29 +77,13 @@ else
   echo "warning: dotnet not found; skipping Core tests"
 fi
 
-echo "Building macOS ($VERSION)..."
-"$UNITY_EDITOR" -batchmode -nographics -quit \
-  -projectPath "$ROOT" \
-  -buildTarget StandaloneOSX \
-  -windowstrikeVersion "$VERSION" \
-  -windowstrikeRelease \
-  -executeMethod WindowStrike.EditorTools.WindowStrikeBuild.BuildMacPrototype \
-  -logFile "$ROOT/build-macos.log"
-
-echo "Building Windows x64 ($VERSION)..."
-"$UNITY_EDITOR" -batchmode -nographics -quit \
-  -projectPath "$ROOT" \
-  -buildTarget StandaloneWindows64 \
-  -windowstrikeVersion "$VERSION" \
-  -windowstrikeRelease \
-  -executeMethod WindowStrike.EditorTools.WindowStrikeBuild.BuildWindowsPrototype \
-  -logFile "$ROOT/build-windows.log"
+export UNITY_EDITOR
+python3 -I scripts/build_player.py macOS "$VERSION"
+python3 -I scripts/build_player.py Windows-x64 "$VERSION"
 
 MAC_ARCHIVE="WindowStrike-$VERSION-macOS.tar.gz"
 WIN_ARCHIVE="WindowStrike-$VERSION-Windows-x64.zip"
 
-tar -czf "$MAC_ARCHIVE" -C Builds/macOS WindowStrike.app
-(cd Builds && zip -qr "../$WIN_ARCHIVE" Windows)
 shasum -a 256 "$MAC_ARCHIVE" "$WIN_ARCHIVE" > SHA256SUMS.txt
 
 echo "Built:"

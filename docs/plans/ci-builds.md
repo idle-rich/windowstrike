@@ -20,6 +20,14 @@ Windows 包由 Mac 交叉构建。打 `v*` 标签时，workflow 在本机完成�
 [签名配置](../building.md#macos-signing-and-updates)不包含私钥，也不包含 Apple 公证；macOS 的真机运行、透明窗口和权限行为仍必须在 Mac 上验收，Windows 原生
 窗口、DPI、输入焦点仍必须在 Windows 11 真机验收。
 
+## 上传前的打包检查
+
+本地脚本和 Actions 共用 `scripts/build_player.py`。每个平台在 `/private/tmp` 下的独立目录
+导入 Unity 工程，不恢复共享 Library。Windows 只收录运行时文件，排除 Burst 的
+`DoNotShip` 目录和调试符号；macOS 清空 tar 的用户和组信息。
+上传前逐个检查压缩包成员，包括 DLL 中的构建账户与工作区路径。检查失败时不上传。
+运行 `python3 -I scripts/test_build_player.py` 可离线回归这些检查。
+
 ## 为什么不能只改 `BuildPlayerOptions.target`
 
 Addressables 的本地路径使用 `EditorUserBuildSettings.activeBuildTarget`。仅向 `BuildPipeline.BuildPlayer` 传目标平台，不会可靠地切换 Addressables 的 Shader 编译平台。此前 macOS 包中出现 `StandaloneWindows64` Shader Bundle、Windows 包中出现 `StandaloneOSX` Bundle，正是由此产生，运行时表现为子弹和爆炸变成紫色方块。

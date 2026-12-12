@@ -45,16 +45,21 @@ exercise native windows, real keyboard focus or the Boss encounter. Do not pass
 
 ## Local build and release (recommended)
 
-Release builds run on the local self-hosted runner (`windowstrike-macos`) or via
-`scripts/build-local.sh`. Hosted Actions remain disabled by the organization's
-Actions budget. Build and package both platforms locally:
+Local and GitHub Actions builds use the same [player packager](../scripts/build_player.py).
+On macOS with Python 3.9+ and the Unity modules installed:
 
 ```bash
 ./scripts/build-local.sh --version 1.0.0
 ./scripts/build-local.sh --version 1.0.0 --release
 ```
 
-- `--clean` removes `Library/` and `Builds/` first; use it after dependency changes.
+- Each platform gets a fresh project in `/private/tmp` with only `Assets`, `Packages`
+  and `ProjectSettings`. This avoids embedding checkout paths from a shared
+  Unity Library. `--clean` is accepted for compatibility and no longer deletes local builds.
+- Only the verified archives, checksums and build logs are written to the project root.
+  Windows packages include runtime files only. Mac archives omit local ownership.
+  Debug files and embedded build account or checkout paths fail verification.
+  Run `python3 -I scripts/test_build_player.py` to test these checks without Unity.
 - `--release` creates/updates `v<version>` on `GH_REPO` (default
   `idle-rich/windowstrike`).
 - Core tests run automatically when `dotnet` is available; set `DOTNET` if it is
@@ -145,8 +150,8 @@ The desktop workflow is
 with the shared Unity build steps in
 [build-platform.yml](../.github/workflows/build-platform.yml).
 
-- Pull requests run **Core tests** only.
-- Builds run on `workflow_dispatch` or a `v*` tag.
+- Pull requests run the hosted **Core tests** workflow including packaging and scaffold tests.
+- Manual builds upload artifacts only. Only a `v*` tag push can publish a release.
 - `build_type=development` produces packages with a `-dev` suffix.
 - `sign_macos=true` requires the configured identity for a manual Mac build.
 - A `v*` tag creates a GitHub Release only after both builds and the macOS signature check succeed.
@@ -155,8 +160,8 @@ with the shared Unity build steps in
 
 - **Unity license errors**: activate a license locally or configure the
   `UNITY_*` repository secrets.
-- **Disk full during import**: the CI workflow frees runner disk space before
-  building; locally, clear `Library/` and Unity's package cache.
+- **Disk full during import**: check free space on the volume hosting `/private/tmp`.
+  Each platform imports into a fresh, temporary project.
 - **macOS cannot open the app**: local builds are ad-hoc by default. Verify
   the publisher and package integrity. Notarization is a separate release step.
 - **Windows build missing**: install the Unity Windows Build Support module.
