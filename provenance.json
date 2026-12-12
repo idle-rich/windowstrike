@@ -24782,7 +24782,25 @@
       "modified": false
     },
     {
+      "path": "scripts/build_player.py",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
       "path": "scripts/generate-provenance.sh",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "scripts/test_build_player.py",
       "source_repository": "original",
       "source_commit": "original",
       "source_path": "original",

@@ -56,6 +56,11 @@ Builds invoke the locally installed, locally licensed Unity editor directly:
   to
   `/Applications/Unity/Hub/Editor/2021.3.19f1/Unity.app/Contents/MacOS/Unity`.
 
+Both jobs use [build_player.py](../scripts/build_player.py) in a temporary project
+under `/private/tmp`. Do not restore a shared `Library` or use a home-based
+runner temp directory: Unity can embed those paths into managed DLLs. Only
+the checked archive is uploaded. Failed Unity logs stay on the runner.
+
 The macOS job builds `StandaloneOSX`, packages `WindowStrike.app` as
 `WindowStrike-<version>-macOS.tar.gz`, and signs before archiving. Tags default to ad-hoc signing unless
 [the publisher’s Keychain identity](building.md#macos-signing-and-updates) is configured.
@@ -76,7 +81,7 @@ Install and configure these on the dedicated runner user:
    **Windows Build Support** module.
 3. A Unity license activated for that user. Batch builds fail if the editor
    cannot check out a license.
-4. .NET 8 SDK for the Core tests and Xcode command-line tools for `codesign`.
+4. Python 3.9+ for packaging, .NET 8 SDK for the Core tests and Xcode command-line tools for `codesign`.
 
 ### Download and configure
 
@@ -295,8 +300,8 @@ What it would require:
   `runs-on: [self-hosted, windowstrike-windows]` or passes
   `runner: windowstrike-windows` to `build-platform.yml`;
 - packaging steps that work on Windows. The current `build-platform.yml`
-  packaging uses `tar`, `zip`, and bash assumptions; a native job should use
-  PowerShell or explicitly installed tools;
+  build uses bash, Python and macOS temporary paths; a native job should use
+  a non-personal temporary root and repeat the privacy checks;
 - the same trigger restrictions, dedicated-user isolation, token rotation, and
   removal procedure described above.
 
