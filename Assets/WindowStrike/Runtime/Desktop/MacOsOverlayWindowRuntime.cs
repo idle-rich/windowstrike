@@ -20,6 +20,7 @@ namespace WindowStrike.RuntimeDesktop
         private const ulong Stationary = 16ul;
         private const ulong FullScreenAuxiliary = 256ul;
         private const long AccessoryActivationPolicy = 1;
+        private const long RegularActivationPolicy = 0;
         private const float TransparencyRefreshIntervalSeconds = 1f;
         private const float FullScreenExitTimeoutSeconds = 3f;
 
@@ -38,6 +39,9 @@ namespace WindowStrike.RuntimeDesktop
             public double X;
             public double Y;
         }
+
+        private static BoolGetter _canBecomeKeyDelegate;
+        private static IntPtr _canBecomeKeyPointer = IntPtr.Zero;
 
         private IntPtr _window;
         private IntPtr _application;
@@ -206,6 +210,16 @@ namespace WindowStrike.RuntimeDesktop
                     "Unity's macOS window is still leaving native full screen; " +
                     "preserving its style mask to avoid an AppKit crash.");
             }
+
+            var keyableClass = EnsureKeyableWindowClass();
+            if (keyableClass != IntPtr.Zero
+                && object_setClass(_window, keyableClass) != IntPtr.Zero)
+            {
+                Debug.Log(
+                    "WindowStrike overlay can now become the macOS key window, " +
+                    "so gameplay keys no longer need Accessibility (TCC).");
+            }
+
             SendVoidInt64(_window, Selector("setLevel:"), FloatingWindowLevel);
             SendVoidUInt64(
                 _window,
@@ -247,6 +261,7 @@ namespace WindowStrike.RuntimeDesktop
 
             ApplyMousePassthrough();
             SendVoid(_window, Selector("orderFrontRegardless"));
+            ClaimKeyboard();
             Debug.Log(
                 $"WindowStrike macOS overlay configured in logical points: " +
                 $"{width}x{height}; Unity render surface: " +
@@ -385,6 +400,87 @@ namespace WindowStrike.RuntimeDesktop
             }
         }
 
+        /// <summary>
+        /// Takes the keyboard without taking the mouse. The overlay stays
+        /// click-through, so the desktop under it keeps working, but the Unity
+        /// view becomes the first responder and `Input.GetKey` starts
+        /// delivering events.
+        /// </summary>
+        public void ClaimKeyboard()
+        {
+            ActivateGameWindow();
+        }
+
+        /// <summary>
+        /// Unity's player window is borderless, and a borderless `NSWindow`
+        /// answers NO to `canBecomeKeyWindow`. Without a key window macOS never
+        /// delivers key events to the Unity view, so every gameplay key reads
+        /// as released however hard the player presses - which is exactly the
+        /// "controls do not respond" symptom.
+        ///
+        /// The alternative is polling the keyboard globally through
+        /// Accessibility (TCC). That is what an earlier build did, and it fails
+        /// here for two reasons: the app is ad-hoc signed, so every rebuild
+        /// changes its CDHash and invalidates the grant, and macOS 26 also
+        /// gates raw key state behind the same prompt. Swapping the window
+        /// class needs no permission at all.
+        /// </summary>
+        private static IntPtr EnsureKeyableWindowClass()
+        {
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            const string className = "WindowStrikeKeyableWindow";
+            var existing = objc_getClass(className);
+            if (existing != IntPtr.Zero)
+            {
+                return existing;
+            }
+
+            var baseClass = objc_getClass("NSWindow");
+            if (baseClass == IntPtr.Zero)
+            {
+                return IntPtr.Zero;
+            }
+
+            var subclass = objc_allocateClassPair(baseClass, className, UIntPtr.Zero);
+            if (subclass == IntPtr.Zero)
+            {
+                return IntPtr.Zero;
+            }
+
+            _canBecomeKeyDelegate = CanBecomeKeyWindow;
+            _canBecomeKeyPointer = Marshal.GetFunctionPointerForDelegate(
+                _canBecomeKeyDelegate);
+            var types = "c@:";
+            if (!class_addMethod(
+                    subclass,
+                    Selector("canBecomeKeyWindow"),
+                    _canBecomeKeyPointer,
+                    types)
+                || !class_addMethod(
+                    subclass,
+                    Selector("canBecomeMainWindow"),
+                    _canBecomeKeyPointer,
+                    types))
+            {
+                Debug.LogWarning(
+                    "Could not install the key-window methods on the overlay.");
+                return IntPtr.Zero;
+            }
+
+            objc_registerClassPair(subclass);
+            return subclass;
+#else
+            return IntPtr.Zero;
+#endif
+        }
+
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        private static bool CanBecomeKeyWindow(IntPtr self, IntPtr command)
+        {
+            return true;
+        }
+#endif
+
         private void ActivateGameWindow()
         {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
@@ -406,6 +502,14 @@ namespace WindowStrike.RuntimeDesktop
 #endif
         }
 
+        /// <summary>
+        /// Whether this build keeps a Dock icon. A hidden (accessory) app cannot
+        /// be reached with Cmd+Tab or a Dock click, which leaves the overlay's
+        /// own resume strip as the only way back once focus is lost - fine for
+        /// an ambient overlay, wrong for a game the player switches away from.
+        /// </summary>
+        public bool KeepDockIcon { get; set; } = true;
+
         private void HideDockIcon()
         {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
@@ -422,12 +526,16 @@ namespace WindowStrike.RuntimeDesktop
                 _hasOriginalActivationPolicy = true;
             }
 
+            var policy = KeepDockIcon
+                ? RegularActivationPolicy
+                : AccessoryActivationPolicy;
             if (!SendBoolInt64(
                     _application,
                     Selector("setActivationPolicy:"),
-                    AccessoryActivationPolicy))
+                    policy))
             {
-                Debug.LogWarning("Could not hide WindowStrike from the macOS Dock.");
+                Debug.LogWarning(
+                    "Could not set the macOS activation policy to " + policy + ".");
             }
 #endif
         }
@@ -450,8 +558,32 @@ namespace WindowStrike.RuntimeDesktop
             return sel_registerName(name);
         }
 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private delegate bool BoolGetter(IntPtr self, IntPtr command);
+
         [DllImport(ObjectiveCLibrary)]
         private static extern IntPtr objc_getClass(string name);
+
+        [DllImport(ObjectiveCLibrary)]
+        private static extern IntPtr objc_allocateClassPair(
+            IntPtr superclass,
+            string name,
+            UIntPtr extraBytes);
+
+        [DllImport(ObjectiveCLibrary)]
+        private static extern void objc_registerClassPair(IntPtr cls);
+
+        [DllImport(ObjectiveCLibrary)]
+        private static extern IntPtr object_setClass(IntPtr instance, IntPtr cls);
+
+        [DllImport(ObjectiveCLibrary)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool class_addMethod(
+            IntPtr cls,
+            IntPtr name,
+            IntPtr implementation,
+            string types);
 
         [DllImport(ObjectiveCLibrary)]
         private static extern IntPtr sel_registerName(string name);

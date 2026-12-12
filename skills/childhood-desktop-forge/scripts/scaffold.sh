@@ -121,6 +121,26 @@ if [ ! -f "$JUMP_ASSIST_TESTS" ]; then
     cp "$SKILL_DIR/templates/unity-clean/Core/JumpAssistStateTests.cs" "$JUMP_ASSIST_TESTS"
 fi
 
+# Enemy variety rules: pure, tested, and shared by every recipe that has
+# enemies. A recipe without enemies can delete both files; nothing else
+# references them.
+ENEMY_RULES="$OUTPUT_ABS/Assets/WindowStrike/Core/Gameplay/EnemyInstinctRules.cs"
+if [ ! -f "$ENEMY_RULES" ]; then
+    cp "$SKILL_DIR/templates/unity-clean/Core/EnemyInstinctRules.cs" "$ENEMY_RULES"
+    cp "$SKILL_DIR/templates/unity-clean/Core/EnemyInstinctRulesTests.cs" \
+       "$OUTPUT_ABS/Assets/WindowStrike/Tests/EditMode/EnemyInstinctRulesTests.cs"
+fi
+
+# The muzzle is derived from the drive input, which is what keeps a treaded tank
+# a one-input game. Every topdown/arena recipe needs it; other recipes can leave
+# the file unused or delete it.
+MUZZLE_RULES="$OUTPUT_ABS/Assets/WindowStrike/Core/Gameplay/TankMuzzleRules.cs"
+if [ ! -f "$MUZZLE_RULES" ]; then
+    cp "$SKILL_DIR/templates/unity-clean/Core/TankMuzzleRules.cs" "$MUZZLE_RULES"
+    cp "$SKILL_DIR/templates/unity-clean/Core/TankMuzzleRulesTests.cs" \
+       "$OUTPUT_ABS/Assets/WindowStrike/Tests/EditMode/TankMuzzleRulesTests.cs"
+fi
+
 DESKTOP_RUNTIME="$OUTPUT_ABS/Assets/WindowStrike/Runtime/Desktop/DesktopRuntime.cs"
 python3 -I - "$DESKTOP_RUNTIME" <<'PY'
 import re
@@ -228,6 +248,12 @@ cp "$SKILL_DIR/templates/unity-clean/Editor/ForgeBuild.cs" \
    "$OUTPUT_ABS/Assets/Forge/Editor/ForgeBuild.cs"
 cp "$SKILL_DIR/templates/unity-clean/Runtime/DesktopRectMapper.cs" \
    "$OUTPUT_ABS/Assets/Forge/Runtime/DesktopRectMapper.cs"
+cp "$SKILL_DIR/templates/unity-clean/Runtime/DesktopActionInput.cs" \
+   "$OUTPUT_ABS/Assets/Forge/Runtime/DesktopActionInput.cs"
+cp "$SKILL_DIR/templates/unity-clean/Runtime/OverlayKeyboardFocus.cs" \
+   "$OUTPUT_ABS/Assets/Forge/Runtime/OverlayKeyboardFocus.cs"
+cp "$SKILL_DIR/templates/unity-clean/Runtime/ForgeDiagnostics.cs" \
+   "$OUTPUT_ABS/Assets/Forge/Runtime/ForgeDiagnostics.cs"
 cp "$SKILL_DIR/templates/unity-clean/Runtime/WindowRectangleColliderRuntime.cs" \
    "$OUTPUT_ABS/Assets/Forge/Runtime/WindowRectangleColliderRuntime.cs"
 
@@ -258,14 +284,17 @@ visibility, never titles, text or screenshots.
 
 - `A/D` or `Left/Right`: move
 - `K` or `Space`: jump
-- `J` or `Left Mouse`: action
+- `J` or `Space`: action / fire (keyboard; the overlay is click-through)
+- `R`: restart
+- `F10`: quit
 - `Esc`: pause
 - `F8`: switch between the real desktop and the simulator
 - `P`: add a simulated window (simulator only)
 
-The overlay is click-through; use `Cmd+Tab` (macOS) or `Alt+Tab` (Windows) to
-focus the game for focused-window input. Fill in the recipe-specific controls
-before shipping.
+The key-window and input contract is in `references/template.md` § *Input and
+pause*. A focus-independent recipe keeps responding while another app is focused;
+a focus-bound recipe pauses and shows the resume strip. Fill in the
+recipe-specific controls before shipping.
 
 ## Build
 

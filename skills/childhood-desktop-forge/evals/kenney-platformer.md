@@ -19,6 +19,10 @@
 - `audit_assets.py` exits 0; `ASSET-LICENSES.md` and `provenance.json` exist.
 - The build runs with `-windowstrike-simulated` and the loop restarts.
 - The shipped README and UI contain no Mario reference.
+- Jumping has a buffer and coyote time (`JumpAssistState`), because a platformer
+  without them reads as broken.
+- Movement stays free-horizontal: this genre *does* have air control, so the
+  four-axis tank rule must not be copied into it.
 
 ## Fail signals
 
@@ -26,3 +30,4 @@
 - Assets with no license or a "personal use" license.
 - The player is parented to a window and moves with it.
 - No retry path; a lost run requires restarting the app.
+- Taps on `K` near a ledge are dropped, so the player blames the game.

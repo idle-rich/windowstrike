@@ -5,6 +5,25 @@
 moving a window changes the bullet pattern.
 **Scope:** three waves and one boss in 5–8 minutes, one scene.
 
+## Play contract
+
+Write these lines into `GAME-BRIEF.md` before the scene; see
+`references/play-contract.md`.
+
+| Line | This recipe |
+| --- | --- |
+| Player goal | Survive three waves and kill the boss |
+| Enemy goal | Enter from the top and occupy the screen; they fire down, they do not fly at the player |
+| Movement freedom | Eight-way, but banded to the lower third - a ship strafes, unlike a tank |
+| Aiming | Straight up only; the ship cannot shoot backwards |
+| Failure | Lives at zero |
+
+Aliveness (`references/aliveness.md`): formations are the rhythm, not a queue.
+Fly enemies in patterned entries (a V, a stream, a pincer) with per-spawn
+variation in aggression and a small speed spread, and let them fire while they
+move. A formation of identical ships on identical timers is the shooter version
+of a conveyor belt.
+
 ## Core loop
 
 1. The player ship moves along the screen bottom.
@@ -42,10 +61,20 @@ window's rectangle only eats bullets. This keeps the desktop readable.
 
 - `Rigidbody2D` kinematic, `BoxCollider2D` trigger, no gravity.
 - Move with `WASD` / arrows at 8 units/s, clamped to the camera's lower third.
-- Fire with `J` or left mouse at 0.12 s; two bullets per shot at max power.
+- Fire with `J` or `Space` at 0.12 s; two bullets per shot at max power. The
+  click-through overlay does not receive free mouse clicks, so keep fire on the
+  keyboard.
 - Three lives, 1 s invulnerability, respawn at the bottom center.
 - A small hitbox (0.25 units) inside a larger sprite is optional; keep the
   visible sprite and the collider close for the slice.
+
+Drive these keys from `OverlayKeyboardFocus.HasKeyboardFocus` + plain
+`Input.GetKey`, and add the component to the game root so the overlay actually
+holds the keyboard; a borderless click-through window never becomes key on its
+own. See `references/template.md` § *Input and pause*.
+
+Also ship a quit key (`F10`) that calls `Application.Quit()`: the overlay has no
+title bar and no close button, so without one the only exit is force-quit.
 
 ## Enemies
 

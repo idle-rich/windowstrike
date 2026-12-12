@@ -5,6 +5,23 @@
 **Scope:** climb from the screen bottom to a beacon, collecting chips on the
 way. 5–8 minutes, one scene, three hearts.
 
+## Play contract
+
+Write these lines into `GAME-BRIEF.md` before the scene; see
+`references/play-contract.md`.
+
+| Line | This recipe |
+| --- | --- |
+| Player goal | Climb to the beacon; chips are progress, not a chore |
+| Enemy goal | Patrol a platform edge and guard it - a drone never leaves its lane to hunt the player |
+| Movement freedom | Free horizontal, physics vertical. This genre has air control, so do *not* snap it to four axes |
+| Failure | Hearts at zero, or falling past the bottom floor |
+| Feel budget | Jump buffer and coyote time are part of the rules, not polish |
+
+Movement freedom is per recipe, which is why it is written down: a tank is
+four-axis, a plumber is free-horizontal, a ship is eight-way but banded. Copying
+one recipe's movement into another is the fastest way to lose the genre.
+
 ## Core loop
 
 1. The player starts on the screen-bottom floor.
@@ -129,6 +146,19 @@ jump-feel implementation.
 The player is a dynamic `Rigidbody2D` with a `BoxCollider2D`. Do not parent it
 to a window; `SimulatedWindowColliderRuntime` updates edge colliders in place,
 and the player must stay in world space when a window moves.
+
+Drive these keys from `OverlayKeyboardFocus.HasKeyboardFocus` + plain
+`Input.GetKey`, and add the component to the game root so the overlay actually
+holds the keyboard; a borderless click-through window never becomes key on its
+own. See `references/template.md` § *Input and pause*.
+
+Also ship a quit key (`F10`) that calls `Application.Quit()`: the overlay has no
+title bar and no close button, so without one the only exit is force-quit.
+
+Jump feel is part of the play contract, not polish. A platformer without the
+6-frame jump buffer and the 5-frame coyote time reads as broken even when every
+collider is correct, so ship `JumpAssistState` from the first slice instead of
+"adding feel later".
 
 ## Platforms and chips
 
