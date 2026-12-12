@@ -52,7 +52,15 @@ class ScaffoldTests(unittest.TestCase):
                                         ("WindowRectangleColliderRuntime", "solid")):
                     self.assertEqual(component in files, geometry == mode)
                     self.assertEqual(component in profile, geometry == mode)
-                self.assertNotIn("KeyboardControlMode", " ".join(files))
+                for path in ("Core/Desktop/DesktopFocusGesture.cs",
+                             "Tests/EditMode/DesktopFocusGestureTests.cs",
+                             "Runtime/Desktop/DesktopKeyboardControlModeRuntimeBase.cs",
+                             "Runtime/Desktop/GamePresentationVisibility.cs",
+                             "Runtime/Desktop/MacOsKeyboardControlModeRuntime.cs",
+                             "Runtime/Desktop/WindowsKeyboardControlModeRuntime.cs"):
+                    self.assertEqual((host / path).read_bytes(),
+                                     (CHECKOUT / "Assets/WindowStrike" / path).read_bytes())
+                self.assertNotIn("DesktopGameplaySession", files)
                 self.assertNotIn("BackgroundGameplayInput", " ".join(files))
                 self.assertEqual(json.loads((host / "Runtime/WindowStrike.Runtime.asmdef").read_text())
                                  ["references"], ["WindowStrike.Core"])

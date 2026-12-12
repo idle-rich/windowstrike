@@ -71,6 +71,7 @@ namespace WindowStrike.RuntimeDesktop
             uint eventThread,
             uint eventTime);
 
+        private readonly List<(long Id, PixelRect Bounds)> _frames;
         private readonly int _ownProcessId;
         private readonly Func<PixelRect> _screenBoundsProvider;
         private readonly Dictionary<long, DesktopWindowSnapshot> _previous =
@@ -89,8 +90,10 @@ namespace WindowStrike.RuntimeDesktop
 
         public WindowsDesktopWindowSource(
             int ownProcessId,
-            Func<PixelRect> screenBoundsProvider)
+            Func<PixelRect> screenBoundsProvider,
+            List<(long Id, PixelRect Bounds)> frames)
         {
+            _frames = frames;
             _ownProcessId = ownProcessId;
             _screenBoundsProvider = screenBoundsProvider
                 ?? throw new ArgumentNullException(nameof(screenBoundsProvider));
@@ -139,6 +142,7 @@ namespace WindowStrike.RuntimeDesktop
             var startedAt = Stopwatch.GetTimestamp();
             var screenBounds = _screenBoundsProvider();
             var current = new Dictionary<long, DesktopWindowSnapshot>();
+            _frames.Clear();
             var frontWindowBounds = new List<PixelRect>();
             EnumWindowsCallback callback = (window, parameter) =>
             {
@@ -152,6 +156,7 @@ namespace WindowStrike.RuntimeDesktop
                     return true;
                 }
 
+                _frames.Add((windowId, fullBounds));
                 if (DesktopWindowFilterRules.TryProjectWindow(
                         fullBounds, frontWindowBounds,
                         MinimumVisibleWindowWidth, MinimumVisibleWindowHeight,

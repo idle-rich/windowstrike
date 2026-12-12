@@ -20,8 +20,11 @@ namespace WindowStrike.RuntimeDesktop
         private bool _regionOnly;
         private bool _pointerRegionInteractive;
 
-        public bool ClickThrough => !_pointerRegionInteractive
-            && (_regionOnly || (!_simulatorActive && !_interactionRequired && _prefersClickThrough));
+        // Hovering the control temporarily blocks passthrough, not its own eligibility.
+        public bool AllowsDesktopInteraction =>
+            !_regionOnly && !_simulatorActive && !_interactionRequired && _prefersClickThrough;
+
+        public bool ClickThrough => !_pointerRegionInteractive && (_regionOnly || AllowsDesktopInteraction);
 
         public void SetSimulatorActive(bool active)
         {

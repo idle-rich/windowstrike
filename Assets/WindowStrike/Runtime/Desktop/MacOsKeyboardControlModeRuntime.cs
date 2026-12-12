@@ -2,17 +2,12 @@ using System;
 using System.Runtime.InteropServices;
 using System.Threading;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace WindowStrike.RuntimeDesktop
 {
-    /// <summary>
-    /// Esc toggles a permission-free manual pause from any macOS application.
-    /// Accessibility adds automatic pause when an editable text control owns
-    /// focus; ordinary desktop clicks and window drags keep combat running.
-    /// </summary>
+    /// <summary>Native mouse state and pause/resume hotkeys for macOS.</summary>
     [DefaultExecutionOrder(-950)]
-    public sealed class MacOsKeyboardControlModeRuntime : DesktopKeyboardControlModeRuntimeBase
+    public class MacOsKeyboardControlModeRuntime : DesktopKeyboardControlModeRuntimeBase
     {
         private const string ApplicationServices =
             "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
@@ -21,8 +16,11 @@ namespace WindowStrike.RuntimeDesktop
         private const int CombinedSessionState = 0;
         private const uint EventClassKeyboard = 0x6B657962;
         private const uint EventHotKeyPressed = 5;
-        private const uint EscapeHotKeySignature = 0x57534543;
+        private const uint HotKeySignature = 0x57534543;
         private const uint EscapeHotKeyId = 1;
+        private const uint ResumeHotKeyId = 2;
+        private const uint ControlOption = (1u << 12) | (1u << 11);
+        private const int LeftMouseDraggedEventType = 6;
         private const int LeftMouseButton = 0;
         private const int LeftMouseDownEventType = 1;
         private const ushort KeyEscape = 53;
@@ -36,34 +34,44 @@ namespace WindowStrike.RuntimeDesktop
         private const int EventNotHandled = -9874;
 
         private bool _escapeWasDown;
-        private uint _resumeMouseDownCount;
+        private uint _leftMouseDownCount;
         private int _pendingEscapeHotKeyPresses;
+        private int _pendingResumeHotKeyPresses;
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        private uint _leftMouseDragCount;
+        private IntPtr _resumeHotKeyReference;
         private bool _escapeHotKeyAttempted;
         private bool _escapeHotKeyRegistered;
         private IntPtr _escapeHotKeyReference;
-        private IntPtr _escapeEventHandlerReference;
-        private EventHandlerDelegate _escapeEventHandler;
+        private IntPtr _hotKeyEventHandlerReference;
+        private EventHandlerDelegate _hotKeyEventHandler;
 #endif
 
         protected override RuntimePlatform PlayerPlatform => RuntimePlatform.OSXPlayer;
 
         protected override void OnDisable()
         {
-            UnregisterEscapeHotKey();
             base.OnDisable();
+            UnregisterEscapeHotKey();
         }
 
-        protected override bool IsEditableTextInputFocused()
+        protected override bool ReadMouseDrag()
         {
-            return MacOsTextInputFocusDetector.IsEditableTextInputFocused();
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            var count = CGEventSourceCounterForEventType(CombinedSessionState, LeftMouseDraggedEventType);
+            var dragged = count != _leftMouseDragCount;
+            _leftMouseDragCount = count;
+            return dragged;
+#else
+            return false;
+#endif
         }
 
         protected override bool ReadMousePress()
         {
             var count = GetLeftMouseDownCount();
-            var pressed = count != _resumeMouseDownCount;
-            _resumeMouseDownCount = count;
+            var pressed = count != _leftMouseDownCount;
+            _leftMouseDownCount = count;
             return pressed;
         }
 
@@ -75,10 +83,6 @@ namespace WindowStrike.RuntimeDesktop
             {
                 _escapeHotKeyAttempted = true;
                 RegisterEscapeHotKey();
-                if (!MacOsTextInputFocusDetector.IsAuthorized())
-                {
-                    Debug.Log("WindowStrike: auto-pause needs Accessibility. Use Esc to pause manually.");
-                }
             }
 
             if (_escapeHotKeyRegistered)
@@ -107,7 +111,7 @@ namespace WindowStrike.RuntimeDesktop
                 return;
             }
 
-            _escapeEventHandler = HandleEscapeHotKeyEvent;
+            _hotKeyEventHandler = HandleControlHotKeyEvent;
             var eventTypes = new[]
             {
                 new EventTypeSpec
@@ -118,14 +122,14 @@ namespace WindowStrike.RuntimeDesktop
             };
             var installStatus = InstallEventHandler(
                 target,
-                _escapeEventHandler,
+                _hotKeyEventHandler,
                 (uint)eventTypes.Length,
                 eventTypes,
                 IntPtr.Zero,
-                out _escapeEventHandlerReference);
+                out _hotKeyEventHandlerReference);
             if (installStatus != 0)
             {
-                _escapeEventHandler = null;
+                _hotKeyEventHandler = null;
                 Debug.LogWarning(
                     $"WindowStrike could not install the Esc event handler " +
                     $"(status {installStatus}); key-state polling remains active.");
@@ -134,7 +138,7 @@ namespace WindowStrike.RuntimeDesktop
 
             var hotKeyId = new EventHotKeyId
             {
-                Signature = EscapeHotKeySignature,
+                Signature = HotKeySignature,
                 Id = EscapeHotKeyId
             };
             var registerStatus = RegisterEventHotKey(
@@ -146,9 +150,8 @@ namespace WindowStrike.RuntimeDesktop
                 out _escapeHotKeyReference);
             if (registerStatus != 0)
             {
-                RemoveEventHandler(_escapeEventHandlerReference);
-                _escapeEventHandlerReference = IntPtr.Zero;
-                _escapeEventHandler = null;
+                // Keep the shared handler for the independent resume chord.
+                _escapeHotKeyReference = IntPtr.Zero;
                 Debug.LogWarning(
                     $"WindowStrike could not register Esc as a macOS hotkey " +
                     $"(status {registerStatus}); key-state polling remains active.");
@@ -161,7 +164,7 @@ namespace WindowStrike.RuntimeDesktop
 #endif
         }
 
-        private int HandleEscapeHotKeyEvent(
+        private int HandleControlHotKeyEvent(
             IntPtr nextHandler,
             IntPtr eventReference,
             IntPtr userData)
@@ -169,13 +172,44 @@ namespace WindowStrike.RuntimeDesktop
             if (GetEventParameter(
                     eventReference, DirectObject, HotKeyIdType, IntPtr.Zero,
                     (UIntPtr)Marshal.SizeOf<EventHotKeyId>(), IntPtr.Zero, out var hotKey) != 0
-                || hotKey.Signature != EscapeHotKeySignature || hotKey.Id != EscapeHotKeyId)
+                || hotKey.Signature != HotKeySignature)
             {
                 return EventNotHandled;
             }
 
-            Interlocked.Increment(ref _pendingEscapeHotKeyPresses);
+            if (hotKey.Id == EscapeHotKeyId)
+                Interlocked.Increment(ref _pendingEscapeHotKeyPresses);
+            else if (hotKey.Id == ResumeHotKeyId)
+                Interlocked.Increment(ref _pendingResumeHotKeyPresses);
+            else
+                return EventNotHandled;
             return 0;
+        }
+
+        // Reserve only the explicit chord, and only while the control is visible.
+        protected override void SetResumeShortcutActive(bool active)
+        {
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            if (!active)
+            {
+                if (_resumeHotKeyReference != IntPtr.Zero)
+                    UnregisterEventHotKey(_resumeHotKeyReference);
+                _resumeHotKeyReference = IntPtr.Zero;
+                Interlocked.Exchange(ref _pendingResumeHotKeyPresses, 0);
+                return;
+            }
+
+            if (_resumeHotKeyReference != IntPtr.Zero || _hotKeyEventHandlerReference == IntPtr.Zero)
+                return;
+
+            var id = new EventHotKeyId { Signature = HotKeySignature, Id = ResumeHotKeyId };
+            if (RegisterEventHotKey(KeyR, ControlOption, id, GetApplicationEventTarget(), 0u,
+                    out _resumeHotKeyReference) != 0)
+            {
+                _resumeHotKeyReference = IntPtr.Zero;
+                Debug.LogWarning("WindowStrike: Control+Option+R unavailable; using key state.");
+            }
+#endif
         }
 
         private void UnregisterEscapeHotKey()
@@ -187,15 +221,15 @@ namespace WindowStrike.RuntimeDesktop
                 _escapeHotKeyReference = IntPtr.Zero;
             }
 
-            if (_escapeEventHandlerReference != IntPtr.Zero)
+            if (_hotKeyEventHandlerReference != IntPtr.Zero)
             {
-                RemoveEventHandler(_escapeEventHandlerReference);
-                _escapeEventHandlerReference = IntPtr.Zero;
+                RemoveEventHandler(_hotKeyEventHandlerReference);
+                _hotKeyEventHandlerReference = IntPtr.Zero;
             }
 
             _escapeHotKeyAttempted = false;
             _escapeHotKeyRegistered = false;
-            _escapeEventHandler = null;
+            _hotKeyEventHandler = null;
             Interlocked.Exchange(ref _pendingEscapeHotKeyPresses, 0);
 #endif
         }
@@ -211,6 +245,8 @@ namespace WindowStrike.RuntimeDesktop
 #endif
         }
 
+        protected override Vector2Int PointerPosition() => MacOsOverlayWindowRuntime.PointerPosition();
+
         protected override bool IsLeftMouseButtonDown()
         {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
@@ -225,6 +261,9 @@ namespace WindowStrike.RuntimeDesktop
         protected override bool IsResumeShortcutDown()
         {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            if (_resumeHotKeyReference != IntPtr.Zero)
+                return Interlocked.Exchange(ref _pendingResumeHotKeyPresses, 0) > 0;
+
             var controlIsDown = IsKeyDown(KeyLeftControl)
                 || IsKeyDown(KeyRightControl);
             var optionIsDown = IsKeyDown(KeyLeftOption)
@@ -235,21 +274,7 @@ namespace WindowStrike.RuntimeDesktop
 #endif
         }
 
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-        internal static bool ShortcutHeld(Key key) => key switch
-        {
-            Key.F8 => IsKeyDown(100),
-            Key.F9 => IsKeyDown(101),
-            Key.F10 => IsKeyDown(109),
-            Key.P => IsKeyDown(35),
-            Key.Enter => IsKeyDown(36),
-            Key.NumpadEnter => IsKeyDown(76),
-            Key.R => IsKeyDown(KeyR),
-            _ => false
-        };
-#endif
-
-        private static bool IsKeyDown(ushort keyCode)
+        internal static bool IsKeyDown(ushort keyCode)
         {
             return CGEventSourceKeyState(CombinedSessionState, keyCode);
         }

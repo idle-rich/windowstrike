@@ -57,8 +57,9 @@ Builds invoke the locally installed, locally licensed Unity editor directly:
   `/Applications/Unity/Hub/Editor/2021.3.19f1/Unity.app/Contents/MacOS/Unity`.
 
 The macOS job builds `StandaloneOSX`, packages `WindowStrike.app` as
-`WindowStrike-<version>-macOS.tar.gz`, and optionally applies the ad-hoc
-signature. The Windows job cross-builds `StandaloneWindows64` on the same Mac,
+`WindowStrike-<version>-macOS.tar.gz`, and signs before archiving. Tags default to ad-hoc signing unless
+[the publisher’s Keychain identity](building.md#macos-signing-and-updates) is configured.
+A configured identity must validate. The Windows job cross-builds `StandaloneWindows64` on the same Mac,
 which requires the Unity **Windows Build Support** module, and packages
 `WindowStrike-<version>-Windows-x64.zip`. Both jobs depend on the Core tests
 job. The release job, which has `contents: write`, also runs on this runner for

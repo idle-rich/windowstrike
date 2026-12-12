@@ -57,7 +57,7 @@ namespace WindowStrike.EditorTools
                     $"({report.summary.totalErrors} errors)");
             }
 
-            StabilizeMacOsDevelopmentSignature(MacBuildPath);
+            SignMacOsPlayer(MacBuildPath);
             ValidateAddressables(
                 Path.Combine(
                     MacBuildPath,
@@ -210,11 +210,28 @@ namespace WindowStrike.EditorTools
             }
         }
 
-        private static void StabilizeMacOsDevelopmentSignature(
+        private static void SignMacOsPlayer(
             string relativeAppPath)
         {
 #if UNITY_EDITOR_OSX
             var appPath = Path.GetFullPath(relativeAppPath);
+            // A fingerprint selects a Keychain identity, never a private key in the repository.
+            // Do not accept a name prefix: codesign could silently select a different certificate.
+            var identity = Environment.GetEnvironmentVariable("WINDOWSTRIKE_MAC_SIGN_IDENTITY")?.Trim();
+            if (string.IsNullOrEmpty(identity))
+            {
+                if (Environment.GetEnvironmentVariable("WINDOWSTRIKE_REQUIRE_MAC_SIGNING") == "1")
+                    throw new InvalidOperationException("Configure WINDOWSTRIKE_MAC_SIGN_IDENTITY for distribution.");
+
+                identity = "-";
+                UnityEngine.Debug.LogWarning("WindowStrike: ad-hoc signed build. " +
+                    "See docs/building.md for release signing.");
+            }
+            else if (identity.Length != 40 || !Array.TrueForAll(identity.ToCharArray(), Uri.IsHexDigit))
+                throw new InvalidOperationException(
+                    "WINDOWSTRIKE_MAC_SIGN_IDENTITY must be the full 40-hex codesigning identity fingerprint.");
+
+            var sign = "--force --sign " + identity + " ";
             var nestedCode = new List<string>();
             nestedCode.AddRange(Directory.GetFiles(
                 appPath,
@@ -238,30 +255,25 @@ namespace WindowStrike.EditorTools
                     SearchOption.AllDirectories));
             }
 
-            // Sign deepest code first, then seal the outer application with a
-            // stable designated requirement. Unity's default ad-hoc signature
-            // changes identity after every development build, invalidating the
-            // user's macOS Accessibility approval even at the same path.
+            // Seal from the inside out. Let codesign derive the requirement from
+            // the signing certificate and bundle ID, not just a spoofable string.
             nestedCode.Sort((left, right) => right.Length.CompareTo(left.Length));
             for (var codeIndex = 0; codeIndex < nestedCode.Count; codeIndex++)
             {
                 RunCodeSign(
-                    "--force --sign - " + QuoteProcessArgument(nestedCode[codeIndex]));
+                    sign + QuoteProcessArgument(nestedCode[codeIndex]));
             }
 
-            var requirement =
-                $"=designated => identifier \"{ApplicationIdentifier}\"";
-            RunCodeSign(
-                "--force --sign - --requirements " +
-                QuoteProcessArgument(requirement) + " " +
-                QuoteProcessArgument(appPath));
-            RunCodeSign(
-                "--verify --deep --strict --verbose=2 " +
-                QuoteProcessArgument(appPath));
-
-            UnityEngine.Debug.Log(
-                "WindowStrike applied a stable local macOS development " +
-                $"signature requirement for {ApplicationIdentifier}.");
+            RunCodeSign(sign + QuoteProcessArgument(appPath));
+            RunCodeSign("--verify --deep --strict --all-architectures " + QuoteProcessArgument(appPath));
+            if (identity != "-")
+            {
+                // Fail the build on an unexpected signer or bundle ID, before archiving.
+                var requirement = $"=identifier \"{ApplicationIdentifier}\" and certificate leaf = H\"{identity}\"";
+                RunCodeSign("--verify --all-architectures -R " + QuoteProcessArgument(requirement)
+                    + " " + QuoteProcessArgument(appPath));
+                UnityEngine.Debug.Log("WindowStrike: verified certificate-backed macOS signature.");
+            }
 #endif
         }
 

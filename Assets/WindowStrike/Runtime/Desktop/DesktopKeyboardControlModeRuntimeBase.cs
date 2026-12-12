@@ -1,25 +1,31 @@
 using UnityEngine;
+using WindowStrike.Desktop;
 
 namespace WindowStrike.RuntimeDesktop
 {
-    /// <summary>Owns the combat pause, presentation and resume target for both desktop players.</summary>
+    /// <summary>Owns pause, presentation and resume target for both desktop players.</summary>
     public abstract class DesktopKeyboardControlModeRuntimeBase : MonoBehaviour
     {
-        private const float FocusCheckSeconds = 0.1f;
         private readonly GamePresentationVisibility _presentation = new GamePresentationVisibility();
         private readonly DesktopResumeControl _resume = new DesktopResumeControl();
         private DesktopRuntime _desktop;
         private DesktopOverlayWindowRuntimeBase _overlay;
-        private float _nextFocusCheck;
         private float _previousTimeScale;
         private bool _previousAudioPause;
         private bool _resumeShortcutWasDown;
         private bool _pointerOverControl;
+        private DesktopFocusGesture _focus;
         private static int _resumeFrame = -1;
         private static float _ignoreRetryUntil;
         internal static bool BlocksRetryShortcut => Time.unscaledTime < _ignoreRetryUntil;
 
         public bool IsPausedForDesktopInput { get; private set; }
+
+        public bool PausedByFocus { get; private set; }
+        public bool HasKeyboardFocus => _overlay != null && _overlay.IsReady
+            ? _overlay.IsApplicationActive : Application.isFocused;
+        public string ResumeLabel { get; set; } = "CONTINUE GAME\nESC";
+        public Font ResumeFont { get; set; }
 
         // The resume chord contains R. It must not also trigger a retry.
         internal static bool BlocksDialogInput =>
@@ -27,10 +33,12 @@ namespace WindowStrike.RuntimeDesktop
 
         protected abstract RuntimePlatform PlayerPlatform { get; }
         protected abstract bool WasEscapePressed();
-        protected abstract bool IsEditableTextInputFocused();
+        protected abstract Vector2Int PointerPosition();
         protected abstract bool IsResumeShortcutDown();
         protected abstract bool IsLeftMouseButtonDown();
         protected abstract bool ReadMousePress();
+        protected virtual bool ReadMouseDrag() => false;
+        protected virtual void SetResumeShortcutActive(bool active) { }
 
         protected virtual void OnEnable()
         {
@@ -42,10 +50,23 @@ namespace WindowStrike.RuntimeDesktop
 
             _desktop = GetComponent<DesktopRuntime>();
             _overlay = GetComponent<DesktopOverlayWindowRuntimeBase>();
-            _nextFocusCheck = Time.unscaledTime + 1f;
+            _focus = default;
+            ReadMousePress();
+            ReadMouseDrag();
         }
 
-        protected void Update()
+        public void SetManualPause(bool paused)
+        {
+            if (!isActiveAndEnabled || paused == IsPausedForDesktopInput)
+                return;
+
+            if (paused)
+                Pause(false, _overlay != null && _overlay.IsReady);
+            else
+                Resume();
+        }
+
+        protected virtual void Update()
         {
             // F8 may attach the overlay after a simulator-first launch.
             if (_overlay == null && _desktop != null
@@ -57,15 +78,7 @@ namespace WindowStrike.RuntimeDesktop
             var native = _overlay != null && _overlay.IsReady;
             if (native ? WasEscapePressed() : Application.isFocused && Input.GetKeyDown(KeyCode.Escape))
             {
-                if (IsPausedForDesktopInput)
-                {
-                    Resume();
-                }
-                else
-                {
-                    Pause(false, native);
-                }
-
+                SetManualPause(!IsPausedForDesktopInput);
                 return;
             }
 
@@ -76,25 +89,39 @@ namespace WindowStrike.RuntimeDesktop
 
             if (IsPausedForDesktopInput)
             {
-                CheckResume();
+                var resumePress = ReadMousePress();
+                CheckResume(!ReadMouseDrag() && resumePress, IsLeftMouseButtonDown());
                 return;
             }
 
-            if (Time.unscaledTime >= _nextFocusCheck && !_overlay.IsApplicationActive
-                && !IsLeftMouseButtonDown())
+            var pressed = ReadMousePress();
+            var held = IsLeftMouseButtonDown();
+            var dragged = ReadMouseDrag();
+            if (!_overlay.AllowsDesktopInteraction || !DesktopRuntimeProfile.CanAutoPause)
             {
-                _nextFocusCheck = Time.unscaledTime + FocusCheckSeconds;
-                if (IsEditableTextInputFocused())
-                {
-                    Pause(true, true);
-                }
+                _focus = default;
+                return;
+            }
+
+            var pointer = pressed || held || _focus.Tracking ? PointerPosition() : default;
+            var action = _focus.Sample(Time.unscaledTime, _overlay.IsApplicationActive,
+                pressed, held, dragged, pointer.x, pointer.y, _desktop.WindowFrames);
+            if (action == DesktopFocusAction.Reclaim)
+            {
+                _overlay.ResumeKeyboardControl();
+                Debug.Log("WindowStrike restored keyboard after desktop window drag.");
+            }
+            else if (action == DesktopFocusAction.Pause)
+            {
+                Pause(true, true);
             }
         }
 
-        private void Pause(bool editing, bool native)
+        private void Pause(bool lostFocus, bool native)
         {
             _previousTimeScale = Time.timeScale;
             _previousAudioPause = AudioListener.pause;
+            PausedByFocus = lostFocus;
             IsPausedForDesktopInput = true;
             Time.timeScale = 0f;
             AudioListener.pause = true;
@@ -105,23 +132,24 @@ namespace WindowStrike.RuntimeDesktop
             }
             if (native)
             {
+                SetResumeShortcutActive(true);
                 _resumeShortcutWasDown = IsResumeShortcutDown();
-                ReadMousePress(); // Discard the click that put focus in an editor.
+                ReadMousePress(); // Discard the click that moved focus.
             }
-            Debug.Log(editing
-                ? "WindowStrike paused because an editable text control owns focus."
+            Debug.Log(lostFocus
+                ? "WindowStrike paused after losing desktop focus."
                 : "WindowStrike paused manually with Esc.");
         }
 
-        private void CheckResume()
+        private void CheckResume(bool pressed, bool held)
         {
             var shortcut = IsResumeShortcutDown();
             var shortcutPressed = shortcut && !_resumeShortcutWasDown;
             _resumeShortcutWasDown = shortcut;
 
-            // Sample on every frame so dragging into the button does not count as a click.
-            var pressed = ReadMousePress();
-            var hovered = _overlay.IsGlobalPointerInside(ControlRect());
+            // Never start capturing mid-drag, including drags into this control.
+            var hovered = (!held || _pointerOverControl || pressed)
+                && _overlay.IsGlobalPointerInside(ControlRect());
             if (_pointerOverControl != hovered)
             {
                 _pointerOverControl = hovered;
@@ -129,9 +157,7 @@ namespace WindowStrike.RuntimeDesktop
             }
 
             if (shortcutPressed || (hovered && pressed))
-            {
                 Resume();
-            }
         }
 
         private static Rect ControlRect()
@@ -142,7 +168,7 @@ namespace WindowStrike.RuntimeDesktop
         protected void OnGUI()
         {
             if (IsPausedForDesktopInput
-                && _resume.Draw(ControlRect(), "CONTINUE GAME  [ESC]", hovered: _pointerOverControl))
+                && _resume.Draw(ControlRect(), ResumeLabel, ResumeFont, _pointerOverControl))
             {
                 Resume();
             }
@@ -155,8 +181,10 @@ namespace WindowStrike.RuntimeDesktop
             // Suppress only retry, not the dialog or mouse, while focus settles.
             if (_resumeShortcutWasDown)
                 _ignoreRetryUntil = Time.unscaledTime + 0.35f;
-            _nextFocusCheck = Time.unscaledTime + 0.5f;
             Restore();
+            _focus.AwaitActivation(Time.unscaledTime);
+            ReadMousePress();
+            ReadMouseDrag();
             if (_overlay != null)
             {
                 _overlay.ResumeKeyboardControl();
@@ -167,6 +195,7 @@ namespace WindowStrike.RuntimeDesktop
 
         private void Restore()
         {
+            SetResumeShortcutActive(false);
             _pointerOverControl = false;
             if (_overlay != null)
             {
@@ -177,6 +206,7 @@ namespace WindowStrike.RuntimeDesktop
             _presentation.Restore();
             Time.timeScale = _previousTimeScale;
             AudioListener.pause = _previousAudioPause;
+            PausedByFocus = false;
             IsPausedForDesktopInput = false;
         }
 

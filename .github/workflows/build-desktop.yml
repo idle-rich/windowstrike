@@ -16,7 +16,7 @@ on:
           - release
           - development
       sign_macos:
-        description: "Sign the macOS package (requires a macOS runner)"
+        description: "Require the publisher signing identity on the macOS runner"
         required: true
         default: "false"
         type: choice
@@ -71,6 +71,7 @@ jobs:
       extension: tar.gz
       build_type: ${{ github.event_name == 'workflow_dispatch' && inputs.build_type || 'release' }}
       runner: windowstrike-macos
+      sign_macos: ${{ (github.ref_type == 'tag' && vars.WINDOWSTRIKE_MAC_SIGN_IDENTITY != '') || inputs.sign_macos == 'true' }}
     # No Unity secrets are required on the self-hosted runner.
 
   build-windows:
@@ -89,86 +90,46 @@ jobs:
       runner: windowstrike-macos
     # No Unity secrets are required on the self-hosted runner.
 
-  sign-macos:
-    name: Sign macOS package
-    needs: build-macos
-    if: (github.event_name == 'workflow_dispatch' && inputs.sign_macos == 'true') || github.ref_type == 'tag'
+  release:
+    name: Publish GitHub Release
+    # Never substitute an ad-hoc artifact if publisher signing fails.
+    if: github.ref_type == 'tag'
+    needs: [build-macos, build-windows]
     runs-on: [self-hosted, windowstrike-macos]
-    timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - name: Download macOS package
         uses: actions/download-artifact@v4
         with:
           name: windowstrike-macOS
-          path: unsigned
-
-      - name: Apply stable local signature
-        shell: bash
-        run: |
-          archive="$(find unsigned -maxdepth 1 -name 'WindowStrike-*-macOS*.tar.gz' -print -quit)"
-          test -n "$archive"
-          mkdir -p signed
-          tar -xzf "$archive" -C signed
-          app="signed/WindowStrike.app"
-          find "$app" -depth \( \
-            -name '*.dylib' -o \
-            -name '*.bundle' -o \
-            -name '*.framework' -o \
-            -name '*.app' -o \
-            -name '*.xpc' \
-          \) ! -path "$app" -exec codesign --force --sign - {} \;
-          codesign --force --sign - \
-            --requirements '=designated => identifier "dev.windowstrike.prototype"' \
-            "$app"
-          codesign --verify --deep --strict --verbose=2 "$app"
-          rm "$archive"
-          tar -czf "signed/$(basename "$archive")" -C signed WindowStrike.app
-
-      - name: Upload signed macOS package
-        uses: actions/upload-artifact@v4
-        with:
-          name: windowstrike-macOS-signed
-          path: signed/WindowStrike-*-macOS*.tar.gz
-          if-no-files-found: error
-          retention-days: 30
-
-  release:
-    name: Publish GitHub Release
-    # Publish even if the optional signing runner is unavailable; the unsigned
-    # macOS artifact is used as a fallback.
-    if: always() && github.ref_type == 'tag'
-    needs: [build-macos, build-windows, sign-macos]
-    runs-on: [self-hosted, windowstrike-macos]
-    permissions:
-      contents: write
-    steps:
-      - name: Download signed macOS package
-        id: signed_macos
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: windowstrike-macOS-signed
-
-      - name: Download unsigned macOS package (fallback)
-        if: steps.signed_macos.outcome != 'success'
-        uses: actions/download-artifact@v4
-        with:
-          name: windowstrike-macOS
+          path: ${{ runner.temp }}/release
 
       - name: Download Windows package
         uses: actions/download-artifact@v4
         with:
           name: windowstrike-Windows-x64
+          path: ${{ runner.temp }}/release
 
       - name: Create checksums and release notes
+        working-directory: ${{ runner.temp }}/release
         shell: bash
         run: |
-          shasum -a 256 WindowStrike-* > SHA256SUMS.txt
           version="${GITHUB_REF_NAME#v}"
-          if [ "${{ steps.signed_macos.outcome }}" = "success" ]; then
-            macos_note="The macOS package has a stable ad-hoc development signature, not Apple notarization; use the macOS Open context-menu action on first launch if needed."
+          mac="WindowStrike-$version-macOS.tar.gz"
+          win="WindowStrike-$version-Windows-x64.zip"
+          shasum -a 256 "$mac" "$win" > SHA256SUMS.txt
+          tar -xzf "$mac" -C "$RUNNER_TEMP"
+          app="$RUNNER_TEMP/WindowStrike.app"
+          codesign --verify --deep --strict --all-architectures "$app"
+          signature=$(codesign -dvv "$app" 2>&1)
+          if grep -q '^Signature=adhoc' <<< "$signature"; then
+            macos_note="macOS: ad-hoc signed, not notarized."
+          elif grep -q '^Authority=' <<< "$signature"; then
+            macos_note="macOS: certificate-signed, not notarized."
           else
-            macos_note="The macOS package is unsigned. On first launch, right-click Open, or use System Settings > Privacy & Security > Open Anyway."
+            echo "::error::Unrecognized macOS signature"
+            exit 1
           fi
           cat > RELEASE_NOTES.md <<EOF
           WindowStrike $version.
@@ -180,13 +141,13 @@ jobs:
           Source code: GPL-3.0. Contra assets: used under a license from KONAMI
           DIGITAL ENTERTAINMENT CO., LTD. to 王杨不劳 (2025-01-01 through
           2029-12-31, including open-source distribution); see LICENSE-ASSETS.md.
-          $macos_note
+          $macos_note Focus-based pause requires no Accessibility setup.
           EOF
 
       - name: Publish release assets
+        working-directory: ${{ runner.temp }}/release
         env:
           GH_TOKEN: ${{ github.token }}
-          # The release job has no checkout, so gh cannot infer the repository.
           GH_REPO: ${{ github.repository }}
         shell: bash
         run: |

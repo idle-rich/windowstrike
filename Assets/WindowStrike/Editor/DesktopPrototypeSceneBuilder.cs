@@ -83,6 +83,9 @@ namespace WindowStrike.EditorTools
             SetActiveIfFound("CamFollower", false);
             SetActiveIfFound("VirtualCamera", false);
             SetActiveIfFound("VCamArea", false);
+            // The scrolling level's wall at x=-18 overlaps the desktop spawn.
+            // Only the camera's LeftWall / RightWall should constrain the player.
+            SetActiveIfFound("Grid/AirWall", false);
         }
 
         private static void ConfigureFixedCamera()

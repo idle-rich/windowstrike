@@ -77,6 +77,28 @@ namespace WindowStrike.Tests
         }
 
         [Test]
+        public void TakeControlRemainsAvailableOnHoverButNotDuringModalInteractions()
+        {
+            Assert.IsTrue(_overlay.AllowsDesktopInteraction);
+            _overlay.SetPointerRegionInteractive(true);
+            Assert.IsFalse(_overlay.ClickThrough);
+            Assert.IsTrue(_overlay.AllowsDesktopInteraction);
+            _overlay.SetPointerRegionInteractive(false);
+            Assert.IsTrue(_overlay.ClickThrough);
+            _overlay.SetInteractionRequired(true);
+            Assert.IsFalse(_overlay.AllowsDesktopInteraction);
+            _overlay.SetInteractionRequired(false);
+            _overlay.SetRegionOnly(true);
+            Assert.IsFalse(_overlay.AllowsDesktopInteraction);
+            _overlay.SetRegionOnly(false);
+            _overlay.SetSimulatorActive(true);
+            Assert.IsFalse(_overlay.AllowsDesktopInteraction);
+            _overlay.SetSimulatorActive(false);
+            _overlay.SetClickThrough(false);
+            Assert.IsFalse(_overlay.AllowsDesktopInteraction);
+        }
+
+        [Test]
         public void F9PreferenceSurvivesDialogPauseAndSourceChanges()
         {
             _overlay.SetClickThrough(false);

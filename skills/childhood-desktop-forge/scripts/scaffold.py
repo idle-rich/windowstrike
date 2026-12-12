@@ -15,19 +15,21 @@ CORE_TEST = Path("Tests/WindowStrike.Core.Tests/WindowStrike.Core.Tests.csproj")
 # New game files in the checkout are never implicitly exported.
 CORE = {
     "Desktop": (
-        "DesktopCoordinateMapping", "DesktopTopEdgeVisibilityRules", "DesktopWindowFilterRules",
+        "DesktopCoordinateMapping", "DesktopFocusGesture", "DesktopTopEdgeVisibilityRules", "DesktopWindowFilterRules",
         "DesktopWindowSnapshot", "IDesktopWindowSource", "PixelRect",
         "SimulatedDesktopWindowSource", "WindowsWindowCandidateRules",
     ),
     "Platforms": ("WindowPlatformRegistry", "WindowPlatformState", "PlatformSupportRules"),
 }
 TESTS = (
-    "DesktopCoordinateMapping", "DesktopTopEdgeVisibilityRules", "DesktopWindowFilterRules",
+    "DesktopCoordinateMapping", "DesktopFocusGesture", "DesktopTopEdgeVisibilityRules", "DesktopWindowFilterRules",
     "PixelRect", "SimulatedDesktopWindowSource", "WindowsWindowCandidateRules",
     "WindowPlatformRegistry", "PlatformSupportRules",
 )
 NATIVE = (
     "DesktopRuntime", "DesktopOverlayWindowRuntimeBase", "DesktopResumeControl",
+    "DesktopKeyboardControlModeRuntimeBase", "GamePresentationVisibility",
+    "MacOsKeyboardControlModeRuntime", "WindowsKeyboardControlModeRuntime",
     "MacOsDesktopWindowSource", "MacOsOverlayWindowRuntime", "MacOsScreenGeometry",
     "WindowsDesktopWindowSource", "WindowsOverlayWindowRuntime",
 )

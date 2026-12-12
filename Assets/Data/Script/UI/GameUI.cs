@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using DG.Tweening;
+using WindowStrike.Simulation;
 
 public class GameUI : MonoBehaviour
 {
@@ -33,9 +34,12 @@ public class GameUI : MonoBehaviour
         _desktop = SceneManager.GetActiveScene().name == DesktopPrototypeScene;
         if (_desktop)
         {
-            // The desktop status strip owns mode/lives and the one result dialog.
-            transform.Find("LeftPanel").gameObject.SetActive(false);
+            // Bind the scene's actual player-one art and bitmap text. The desktop
+            // session owns life totals and retry/replay instead of the multiplayer RPC.
             transform.Find("RightPanel").gameObject.SetActive(false);
+            var result = transform.Find("Fail").GetComponent<Image>();
+            FindObjectOfType<DesktopRoundFlowRuntime>().BindHud(GetComponent<Canvas>(),
+                _Left, result, result.GetComponentInChildren<Text>(true));
             return;
         }
 

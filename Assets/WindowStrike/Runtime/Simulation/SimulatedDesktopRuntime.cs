@@ -109,7 +109,8 @@ namespace WindowStrike.Simulation
 
         private void OnGUI()
         {
-            if (Source == null || DesktopRuntimeProfile.IsPaused || !DesktopRenderSurface.IsReady)
+            // IMGUI would otherwise paint simulated windows over the Canvas result menu.
+            if (Source == null || DesktopRuntimeProfile.IsPaused || InteractionBlocked || !DesktopRenderSurface.IsReady)
             {
                 return;
             }
@@ -119,10 +120,7 @@ namespace WindowStrike.Simulation
             GUI.depth = 100;
             var scale = ControlScale;
             var toolbar = ToolbarBounds(scale);
-            if (!InteractionBlocked)
-            {
-                HandleWindowInput(toolbar, scale);
-            }
+            HandleWindowInput(toolbar, scale);
 
             if (Event.current.type == EventType.Repaint)
             {
@@ -132,10 +130,7 @@ namespace WindowStrike.Simulation
                 }
             }
 
-            if (!InteractionBlocked)
-            {
-                DrawToolbar(toolbar, scale);
-            }
+            DrawToolbar(toolbar, scale);
 
             GUI.depth = previousDepth;
             GUI.color = previousColor;
@@ -302,9 +297,9 @@ namespace WindowStrike.Simulation
             tint.a = dragging ? 0.36f : 0.78f;
             Fill(header, tint);
             var title = new Rect(header.x, header.y, close.x - header.x, header.height);
-            Label(title, title.width > 96f * scale && !InteractionBlocked
+            Label(title, title.width > 96f * scale
                 ? window.DragLabel : window.Label, scale, edge);
-            if (!InteractionBlocked && !dragging)
+            if (!dragging)
             {
                 var over = close.Contains(Event.current.mousePosition);
                 Fill(close, over ? Accent : ButtonFace);

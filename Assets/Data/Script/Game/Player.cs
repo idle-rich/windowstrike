@@ -180,6 +180,7 @@ namespace Contra
         private Animator _Anim;
 
         private NetworkAnimator _NetAnim;
+        private bool _localDesktopAnimation;
 
         private Rigidbody2D _Rgdb;
 
@@ -205,7 +206,14 @@ namespace Contra
         private void Awake()
         {
             _Anim = transform.Find("Sprite").GetComponent<Animator>();
-            _NetAnim = transform.Find("Sprite").GetComponent<NetworkAnimator>();
+            _NetAnim = _Anim.GetComponent<NetworkAnimator>();
+            // A solo host shares the server's Animator. Echoing state changes back
+            // through Mirror can replay two outdated poses on alternating frames.
+            _localDesktopAnimation = GameManager.UsesDesktopRoundFlow
+                && GameManager.Inst.IsHostMode && !GameManager.Inst.IsTwoPlayers;
+            if (_localDesktopAnimation)
+                _NetAnim.enabled = false;
+
             _Rgdb = GetComponent<Rigidbody2D>();
             _FootCollider = transform.Find("Foot").GetComponent<BoxCollider2D>();
 
@@ -288,7 +296,7 @@ namespace Contra
                     {
                         _VelocityVec.y = GlobalData.Inst.PlayerJumpSpeed;
                         _JumpingPending = true;
-                        _AnimTrigger("Jump");
+                        TriggerAnimation("Jump");
                     }
 
                     /*if (GameManager.Inst.IsTwoPlayers)
@@ -340,7 +348,7 @@ namespace Contra
                         fire_pos.x *= transform.eulerAngles.y < 90 ? 1 : -1;
 
                         if (Gun.Fire((Vector2)transform.position + fire_pos, face_to))
-                            _NetAnim.SetTrigger("Fire");
+                            TriggerAnimation("Fire");
                     }
                 });
             fsm.AddState("FallingInWater");
@@ -352,7 +360,16 @@ namespace Contra
                 {
                     _Anim.SetBool("IsOnGround", false);
                     _Anim.SetBool("IsInWater", false);
-                    _AnimTrigger("Jump");
+                    if (GameManager.UsesDesktopRoundFlow)
+                    {
+                        // A new life starts in mid-air. Dead has an exit-time gate
+                        // which can otherwise retain its last frame through the drop.
+                        _Anim.ResetTrigger("Fire");
+                        _Anim.ResetTrigger("Jump");
+                        _Anim.Play("Base Layer.Jump", 0, 0f);
+                    }
+                    else
+                        TriggerAnimation("Jump");
                     IsOnGround = false;
                     IsInWater = false;
                     IsOnBank = false;
@@ -369,7 +386,7 @@ namespace Contra
                 cond: (x) => IsOnBank && !IsOnGround && !IsInWater,
                 transfer: (x) =>
                 {
-                    _AnimTrigger("FallingInWater");
+                    TriggerAnimation("FallingInWater");
                     _Rgdb.velocity = Vector2.zero;
                 });
             fsm.AddTransferPath("FallingInWater", "Common",
@@ -379,7 +396,7 @@ namespace Contra
                 cond: (x) => IsOnBank && IsInWater,
                 transfer: (x) =>
                 {
-                    _AnimTrigger("OnBank");
+                    TriggerAnimation("OnBank");
                     _Rgdb.velocity = Vector2.zero;
                 });
             fsm.AddTransferPath("Banking", "Common",
@@ -528,9 +545,10 @@ namespace Contra
                 ? (Vector2)RespawnPosition
                 : FindRebirthDrop();
 
-            NPlayer.SetPlayerActive(true);
+            SetLifeActive(true);
             _Rgdb.position = spawn;
             transform.position = spawn;
+            _VelocityVec = Vector2.zero;
             _Rgdb.velocity = Vector2.zero;
             _Anim.SetBool("Dead", false);
             ClearPendingInput();
@@ -539,7 +557,21 @@ namespace Contra
             _jumpAssist.Reset();
             Physics2D.SyncTransforms();
             _FSMC.Run();
+            // Respawn may be called after this frame's Animator evaluation.
+            // Sample the restored pose before rendering the first new frame.
+            if (GameManager.UsesDesktopRoundFlow && _Anim.isActiveAndEnabled)
+                _Anim.Update(0f);
             IsDead = false;
+        }
+
+        private void SetLifeActive(bool active)
+        {
+            // On a solo host an RPC is delivered next frame. A queued death
+            // callback must not disable the animator after a same-frame Retry.
+            if (GameManager.UsesDesktopRoundFlow)
+                gameObject.SetActive(active);
+            else
+                NPlayer.SetPlayerActive(active);
         }
 
         private Vector2 FindRebirthDrop()
@@ -652,10 +684,20 @@ namespace Contra
                     _Rebirth();
                 else
                 {
-                    NPlayer.SetPlayerActive(false);
+                    SetLifeActive(false);
                 }
                 CanRebirth = true;
             }, false).SetId(this);
+        }
+
+        private void TriggerAnimation(string name)
+        {
+            if (_localDesktopAnimation)
+                _Anim.SetTrigger(name);
+            else if (name == "Fire")
+                _NetAnim.SetTrigger(name);
+            else
+                _AnimTrigger(name);
         }
 
         [ClientRpc]

@@ -28,11 +28,6 @@ namespace Contra.UI
         private static readonly Color Muted = new Color32(177, 190, 212, 255);
         private static readonly Color Accent = new Color32(255, 218, 92, 255);
 
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-        private Button _settings;
-        private Text _pauseStatus;
-#endif
-
         private void Start()
         {
             MessageManager.Inst.Regist("Title");
@@ -101,6 +96,7 @@ namespace Contra.UI
             heading.raycastTarget = false;
 
             var cursor = rows.Find("Cursor").GetComponent<Image>();
+            WindowStrike.Simulation.DesktopRoundFlowRuntime.MenuCursor = cursor.sprite;
             cursor.raycastTarget = false;
             cursor.gameObject.SetActive(true);
 
@@ -140,9 +136,7 @@ namespace Contra.UI
             CreateLabel(page, heading.font, "Navigation", "W/S SELECT  J OR ENTER PLAY", -49f).color = Accent;
             CreateLabel(page, heading.font, "Controls", "A/D MOVE   J FIRE   K JUMP", -62f).color = Muted;
             CreateLabel(page, heading.font, "Shortcuts", "ESC PAUSE       F10 QUIT", -75f).color = Muted;
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            ConfigurePauseSettings(page, heading.font);
-#endif
+            CreateLabel(page, heading.font, "Focus", "SWITCH APPS TO PAUSE", -96f).color = Muted;
         }
 
         private void LateUpdate()
@@ -203,54 +197,6 @@ namespace Contra.UI
             return label;
         }
 
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-        private void ConfigurePauseSettings(Transform page, Font font)
-        {
-            var settings = new GameObject("AutoPause", typeof(RectTransform), typeof(Image))
-                .GetComponent<Image>();
-            settings.transform.SetParent(page, false);
-            settings.rectTransform.anchoredPosition = new Vector2(0f, -92f);
-            settings.rectTransform.sizeDelta = new Vector2(208f, 18f);
-            settings.color = new Color32(46, 53, 75, 255);
-            _settings = MakeButton(settings);
-            CreateLabel(settings.transform, font, "Label", "O  AUTO PAUSE SETTINGS", 0f);
-            _settings.onClick.AddListener(OpenPauseSettings);
-            UIInput.Inst.OnSettings.AddListener(OpenPauseSettings);
-
-            _pauseStatus = CreateLabel(page, font, "PauseStatus", "", -106f);
-            RefreshPauseStatus();
-        }
-
-        private void OpenPauseSettings()
-        {
-            if (!UIInput.Inst.Enable || !_settings.isActiveAndEnabled)
-                return;
-
-            // Only an explicit request should prompt for Accessibility.
-            if (!MacOsTextInputFocusDetector.RequestAuthorizationIfNeeded())
-            {
-                Application.OpenURL(
-                    "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility");
-            }
-            RefreshPauseStatus();
-        }
-
-        private void OnApplicationFocus(bool focused)
-        {
-            if (focused && _settings != null)
-                RefreshPauseStatus();
-        }
-
-        private void RefreshPauseStatus()
-        {
-            var authorized = MacOsTextInputFocusDetector.IsAuthorized();
-            _settings.gameObject.SetActive(!authorized);
-            _pauseStatus.text = authorized ? "AUTO PAUSE ON" : "AUTO PAUSE OFF   USE ESC";
-            _pauseStatus.rectTransform.anchoredPosition = new Vector2(0f, authorized ? -92f : -106f);
-            _pauseStatus.color = authorized ? Accent : Muted;
-        }
-#endif
-
         // Bound to SelectList.OnSelected in Title.unity.
         public void _OnSelectListSelected(int index)
         {
@@ -265,10 +211,6 @@ namespace Contra.UI
 
         private void OnDestroy()
         {
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-            if (UIInput.Inst != null)
-                UIInput.Inst.OnSettings.RemoveListener(OpenPauseSettings);
-#endif
             if (MessageManager.Inst != null)
                 MessageManager.Inst.UnRegist("Title");
         }

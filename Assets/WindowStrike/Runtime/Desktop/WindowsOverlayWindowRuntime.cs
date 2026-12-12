@@ -155,6 +155,15 @@ namespace WindowStrike.RuntimeDesktop
             SetPointerRegionInteractive(false);
         }
 
+        internal static Vector2Int PointerPosition()
+        {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if (GetCursorPos(out var point))
+                return new Vector2Int(point.X, point.Y);
+#endif
+            return default;
+        }
+
         public override bool IsGlobalPointerInside(Rect unityTopLeftRect)
         {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR

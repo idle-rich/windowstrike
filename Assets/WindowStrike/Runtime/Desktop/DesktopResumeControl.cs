@@ -11,6 +11,9 @@ namespace WindowStrike.RuntimeDesktop
         private readonly GUIContent _caption = new GUIContent();
         private GUIStyle _label;
 
+        // Optional scene skin. The shared overlay still owns hit testing and input.
+        internal static System.Action<Rect, string, bool, Color> Paint { get; set; }
+
         public static Rect SafeArea(float width, float height)
         {
             var safe = Screen.safeArea;
@@ -55,11 +58,22 @@ namespace WindowStrike.RuntimeDesktop
             }
 
             var active = hovered || rect.Contains(Event.current.mousePosition);
-            var scale = rect.height / 48f;
             var accent = active && Input.GetMouseButton(0) ? Pressed : Accent;
             var previous = GUI.color;
             var depth = GUI.depth;
             GUI.depth = -100;
+            if (Paint == null)
+                DrawDefault(rect, text, font, active, accent);
+            else if (Event.current.type == EventType.Repaint)
+                Paint(rect, text, active, accent);
+            GUI.color = previous;
+            GUI.depth = depth;
+            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+        }
+
+        private void DrawDefault(Rect rect, string text, Font font, bool active, Color32 accent)
+        {
+            var scale = rect.height / 48f;
             GUI.color = active ? accent : Surface;
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
             GUI.color = active ? Surface : accent;
@@ -83,9 +97,6 @@ namespace WindowStrike.RuntimeDesktop
             }
 
             GUI.Label(rect, _caption, _label);
-            GUI.color = previous;
-            GUI.depth = depth;
-            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
     }
 }

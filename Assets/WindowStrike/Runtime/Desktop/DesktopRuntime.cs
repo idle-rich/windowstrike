@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -24,6 +25,10 @@ namespace WindowStrike.RuntimeDesktop
     public sealed class DesktopRuntime : MonoBehaviour
     {
         private const float CaptureIntervalSeconds = 0.1f;
+        // Front to back, before top-edge projection or occlusion. A focus
+        // change can reorder windows without moving or resizing any of them.
+        internal readonly List<(long Id, PixelRect Bounds)> WindowFrames =
+            new List<(long, PixelRect)>();
         private IDesktopWindowSource _source;
         private IDisposable _disposableSource;
         private float _nextCaptureAt;
@@ -169,7 +174,7 @@ namespace WindowStrike.RuntimeDesktop
                 SetSource(
                     new MacOsDesktopWindowSource(
                         Process.GetCurrentProcess().Id,
-                        GetPrimaryScreenBounds),
+                        GetPrimaryScreenBounds, WindowFrames),
                     DesktopWindowSourceMode.NativeMacOS);
                 CaptureNow();
                 return SourceMode == DesktopWindowSourceMode.NativeMacOS;
@@ -191,7 +196,7 @@ namespace WindowStrike.RuntimeDesktop
             {
                 var source = new WindowsDesktopWindowSource(
                     Process.GetCurrentProcess().Id,
-                    GetPrimaryScreenBounds);
+                    GetPrimaryScreenBounds, WindowFrames);
                 // The source logs its own hook installation diagnostics.
                 SetSource(source, DesktopWindowSourceMode.NativeWindows);
                 CaptureNow();
@@ -229,6 +234,7 @@ namespace WindowStrike.RuntimeDesktop
             DesktopWindowSourceMode mode)
         {
             _disposableSource?.Dispose();
+            WindowFrames.Clear();
             _source = source;
             _disposableSource = source as IDisposable;
             SourceMode = mode;

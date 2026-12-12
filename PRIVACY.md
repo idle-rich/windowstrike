@@ -1,16 +1,15 @@
 # Privacy
 
-WindowStrike is a desktop-overlay game. It reads window geometry and limited
-focus metadata; it does not read window contents.
+WindowStrike is a desktop-overlay game. It reads window geometry and whether
+the game is active; it does not read window contents.
 
 ## What it reads
 
 ### macOS
 
 - Window list metadata: window ID, owner process ID, layer, alpha, bounds.
-- Optional Accessibility metadata when permission is granted: focused element
-  role, subrole, and whether the selected-text range is settable. This is used
-  only to decide whether to pause for text input.
+- Pointer location and click/drag state for the controls and to ignore drags.
+- Whether WindowStrike is active. No focused-control inspection.
 - Action keys: `A/D/W/S/J/K`, `Esc`, `Control+Option+R`.
 - While the app is focused, macOS key-state fallback for `F8/F9/F10`,
   simulator `P`, and result dialog `R` and Return/keypad Enter. These keys
@@ -23,8 +22,8 @@ focus metadata; it does not read window contents.
 - Win32/DWM metadata: window handle, process ID, extended frame bounds, cloaked
   state, window style/ex-style, window class name (used only to exclude system
   surfaces).
-- Foreground window/thread and focused control class name for the optional
-  text-input pause.
+- Whether the foreground window belongs to WindowStrike, plus pointer location
+  and left-button state for controls and window drags.
 - Action keys: `A/D/W/S/J/K`, `Esc`, `Control+Alt+R`.
 - No window titles, text values, selections, screenshots, file contents, or key
   history.
@@ -38,9 +37,7 @@ focus metadata; it does not read window contents.
 
 ## Permissions
 
-- **macOS Accessibility**: optional. Used only for editable-text focus
-  detection. If denied, the game still runs; use `Esc` to pause.
-- **macOS Screen Recording**: not requested for the metadata above.
+- **macOS**: focus-based pause needs neither Accessibility nor Screen Recording.
 - **Windows**: no special permission. The overlay is topmost; background key
   polling may be flagged by security software.
 
@@ -49,7 +46,8 @@ focus metadata; it does not read window contents.
 - `Esc`: pause/resume.
 - `F8`: switch real desktop / simulator.
 - `F9`: toggle mouse passthrough.
-- Accessibility permission can be denied; manual pause still works.
+- Click **CONTINUE GAME** or press `Control+Option+R` (macOS) or
+  `Control+Alt+R` (Windows) to resume and restore keyboard focus.
 
 ## Third parties
 

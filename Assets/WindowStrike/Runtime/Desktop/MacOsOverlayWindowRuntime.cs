@@ -145,7 +145,7 @@ namespace WindowStrike.RuntimeDesktop
         public override void ResumeKeyboardControl()
         {
             SetPointerRegionInteractive(false);
-            // Only a user-requested resume may bring an inactive app forward.
+            // Called on explicit resume or when a window move/resize finishes.
             if (!IsReady)
             {
                 return;
@@ -158,6 +158,16 @@ namespace WindowStrike.RuntimeDesktop
 
             SendVoidIntPtr(_window, Selector("makeKeyAndOrderFront:"), IntPtr.Zero);
             ApplyMousePassthrough();
+        }
+
+        internal static Vector2Int PointerPosition()
+        {
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            var point = SendPoint(objc_getClass("NSEvent"), Selector("mouseLocation"));
+            if (MacOsScreenGeometry.TryGetPrimaryScreenBounds(out var screen))
+                return new Vector2Int((int)point.X, screen.Height - (int)point.Y);
+#endif
+            return default;
         }
 
         public override bool IsGlobalPointerInside(Rect unityTopLeftRect)

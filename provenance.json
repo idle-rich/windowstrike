@@ -22694,6 +22694,24 @@
       "modified": false
     },
     {
+      "path": "Assets/WindowStrike/Core/Desktop/DesktopFocusGesture.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Core/Desktop/DesktopFocusGesture.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
       "path": "Assets/WindowStrike/Core/Desktop/DesktopTopEdgeVisibilityRules.cs",
       "source_repository": "original",
       "source_commit": "original",
@@ -22802,24 +22820,6 @@
       "modified": false
     },
     {
-      "path": "Assets/WindowStrike/Core/Desktop/TextInputFocusRules.cs",
-      "source_repository": "original",
-      "source_commit": "original",
-      "source_path": "original",
-      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
-      "build_scope": "production-cleared",
-      "modified": false
-    },
-    {
-      "path": "Assets/WindowStrike/Core/Desktop/TextInputFocusRules.cs.meta",
-      "source_repository": "original",
-      "source_commit": "original",
-      "source_path": "original",
-      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
-      "build_scope": "production-cleared",
-      "modified": false
-    },
-    {
       "path": "Assets/WindowStrike/Core/Desktop/WindowsWindowCandidateRules.cs",
       "source_repository": "original",
       "source_commit": "original",
@@ -22839,6 +22839,60 @@
     },
     {
       "path": "Assets/WindowStrike/Core/Gameplay.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Core/Gameplay/ActionPressState.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Core/Gameplay/ActionPressState.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Core/Gameplay/GameSessionState.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Core/Gameplay/GameSessionState.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Core/Gameplay/JumpAssistState.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Core/Gameplay/JumpAssistState.cs.meta",
       "source_repository": "original",
       "source_commit": "original",
       "source_path": "original",
@@ -23045,6 +23099,60 @@
       "modified": false
     },
     {
+      "path": "Assets/WindowStrike/Runtime/Desktop/DesktopBackgroundGameplayInputRuntimeBase.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Runtime/Desktop/DesktopBackgroundGameplayInputRuntimeBase.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Runtime/Desktop/DesktopGameplaySession.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Runtime/Desktop/DesktopGameplaySession.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Runtime/Desktop/DesktopKeyboardControlModeRuntimeBase.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Runtime/Desktop/DesktopKeyboardControlModeRuntimeBase.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
       "path": "Assets/WindowStrike/Runtime/Desktop/DesktopOverlayWindowRuntimeBase.cs",
       "source_repository": "original",
       "source_commit": "original",
@@ -23063,6 +23171,24 @@
       "modified": false
     },
     {
+      "path": "Assets/WindowStrike/Runtime/Desktop/DesktopResumeControl.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Runtime/Desktop/DesktopResumeControl.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
       "path": "Assets/WindowStrike/Runtime/Desktop/DesktopRuntime.cs",
       "source_repository": "original",
       "source_commit": "original",
@@ -23073,6 +23199,42 @@
     },
     {
       "path": "Assets/WindowStrike/Runtime/Desktop/DesktopRuntime.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Runtime/Desktop/DesktopRuntimeProfile.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Runtime/Desktop/DesktopRuntimeProfile.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Runtime/Desktop/DesktopShortcut.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Runtime/Desktop/DesktopShortcut.cs.meta",
       "source_repository": "original",
       "source_commit": "original",
       "source_path": "original",
@@ -23189,24 +23351,6 @@
       "modified": false
     },
     {
-      "path": "Assets/WindowStrike/Runtime/Desktop/MacOsTextInputFocusDetector.cs",
-      "source_repository": "original",
-      "source_commit": "original",
-      "source_path": "original",
-      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
-      "build_scope": "production-cleared",
-      "modified": false
-    },
-    {
-      "path": "Assets/WindowStrike/Runtime/Desktop/MacOsTextInputFocusDetector.cs.meta",
-      "source_repository": "original",
-      "source_commit": "original",
-      "source_path": "original",
-      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
-      "build_scope": "production-cleared",
-      "modified": false
-    },
-    {
       "path": "Assets/WindowStrike/Runtime/Desktop/WindowsBackgroundGameplayInputRuntime.cs",
       "source_repository": "original",
       "source_commit": "original",
@@ -23271,24 +23415,6 @@
     },
     {
       "path": "Assets/WindowStrike/Runtime/Desktop/WindowsOverlayWindowRuntime.cs.meta",
-      "source_repository": "original",
-      "source_commit": "original",
-      "source_path": "original",
-      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
-      "build_scope": "production-cleared",
-      "modified": false
-    },
-    {
-      "path": "Assets/WindowStrike/Runtime/Desktop/WindowsTextInputFocusDetector.cs",
-      "source_repository": "original",
-      "source_commit": "original",
-      "source_path": "original",
-      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
-      "build_scope": "production-cleared",
-      "modified": false
-    },
-    {
-      "path": "Assets/WindowStrike/Runtime/Desktop/WindowsTextInputFocusDetector.cs.meta",
       "source_repository": "original",
       "source_commit": "original",
       "source_path": "original",
@@ -23388,6 +23514,24 @@
     },
     {
       "path": "Assets/WindowStrike/Runtime/Simulation/DesktopRoundFlowRuntime.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Runtime/Simulation/DesktopStatusStrip.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Runtime/Simulation/DesktopStatusStrip.cs.meta",
       "source_repository": "original",
       "source_commit": "original",
       "source_path": "original",
@@ -23549,6 +23693,24 @@
       "modified": false
     },
     {
+      "path": "Assets/WindowStrike/Tests/EditMode/ActionPressStateTests.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/EditMode/ActionPressStateTests.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
       "path": "Assets/WindowStrike/Tests/EditMode/DesktopCoordinateMappingTests.cs",
       "source_repository": "original",
       "source_commit": "original",
@@ -23559,6 +23721,24 @@
     },
     {
       "path": "Assets/WindowStrike/Tests/EditMode/DesktopCoordinateMappingTests.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/EditMode/DesktopFocusGestureTests.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/EditMode/DesktopFocusGestureTests.cs.meta",
       "source_repository": "original",
       "source_commit": "original",
       "source_path": "original",
@@ -23621,6 +23801,42 @@
       "modified": false
     },
     {
+      "path": "Assets/WindowStrike/Tests/EditMode/GameSessionStateTests.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/EditMode/GameSessionStateTests.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/EditMode/JumpAssistStateTests.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/EditMode/JumpAssistStateTests.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
       "path": "Assets/WindowStrike/Tests/EditMode/PixelRectTests.cs",
       "source_repository": "original",
       "source_commit": "original",
@@ -23667,24 +23883,6 @@
     },
     {
       "path": "Assets/WindowStrike/Tests/EditMode/SimulatedDesktopWindowSourceTests.cs.meta",
-      "source_repository": "original",
-      "source_commit": "original",
-      "source_path": "original",
-      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
-      "build_scope": "production-cleared",
-      "modified": false
-    },
-    {
-      "path": "Assets/WindowStrike/Tests/EditMode/TextInputFocusRulesTests.cs",
-      "source_repository": "original",
-      "source_commit": "original",
-      "source_path": "original",
-      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
-      "build_scope": "production-cleared",
-      "modified": false
-    },
-    {
-      "path": "Assets/WindowStrike/Tests/EditMode/TextInputFocusRulesTests.cs.meta",
       "source_repository": "original",
       "source_commit": "original",
       "source_path": "original",
@@ -23757,6 +23955,150 @@
     },
     {
       "path": "Assets/WindowStrike/Tests/EditMode/WindowsWindowCandidateRulesTests.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Editor.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Editor/DesktopSessionSmoke.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Editor/DesktopSessionSmoke.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Runtime.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Runtime/DesktopGameplaySessionTests.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Runtime/DesktopGameplaySessionTests.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Runtime/DesktopOverlayInteractionTests.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Runtime/DesktopOverlayInteractionTests.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Runtime/DesktopRoundHudTests.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Runtime/DesktopRoundHudTests.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Runtime/DesktopSessionProbe.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Runtime/DesktopSessionProbe.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Runtime/MacOsScreenGeometryTests.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Runtime/MacOsScreenGeometryTests.cs.meta",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Runtime/WindowStrike.Tests.Runtime.asmdef",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Assets/WindowStrike/Tests/Runtime/WindowStrike.Tests.Runtime.asmdef.meta",
       "source_repository": "original",
       "source_commit": "original",
       "source_path": "original",
@@ -24170,6 +24512,51 @@
       "modified": false
     },
     {
+      "path": "Tests/ForgeSmoke/CameraProbe.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Tests/ForgeSmoke/ForgeGame.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Tests/ForgeSmoke/PlayProbe.asmdef",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Tests/ForgeSmoke/Probe.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "Tests/ForgeSmoke/test_unity.py",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
       "path": "Tests/WindowStrike.Core.Tests/README.md",
       "source_repository": "original",
       "source_commit": "original",
@@ -24396,6 +24783,348 @@
     },
     {
       "path": "scripts/generate-provenance.sh",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "scripts/verify-macos-update.sh",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/README.md",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/.gitignore",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/SKILL.md",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/evals/scenarios.md",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/references/aliveness.md",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/references/asset-licensing.md",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/references/mechanics.md",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/references/play-contract.md",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/references/research.md",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/references/template.md",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/references/ui.md",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/references/verification.md",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/scripts/audit_assets.py",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/scripts/package_skill.py",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/scripts/scaffold.py",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/scripts/scaffold.sh",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/scripts/test_scaffold.py",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/Core/CardinalHeading.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/Core/CardinalHeadingTests.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/Core/JumpAssistState.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/Core/JumpAssistStateTests.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/DesktopRuntimeProfile.cs.in",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/Editor/ForgeBuild.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/Editor/ForgeSceneBuilder.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/GAME-BRIEF.md",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/NOTICE",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/ProjectVersion.txt",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/README.md",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/Runtime/DesktopActionInput.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/Runtime/DesktopRectMapper.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/Runtime/ForgeDiagnostics.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/Runtime/OverlayKeyboardFocus.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/Runtime/WindowRectangleColliderRuntime.cs",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/TimeManager.asset",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/WindowStrike.Runtime.asmdef",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/gitignore",
+      "source_repository": "original",
+      "source_commit": "original",
+      "source_path": "original",
+      "license": "GPL-3.0 code / KONAMI licensed assets where applicable",
+      "build_scope": "production-cleared",
+      "modified": false
+    },
+    {
+      "path": "skills/childhood-desktop-forge/templates/unity-clean/manifest.json",
       "source_repository": "original",
       "source_commit": "original",
       "source_path": "original",

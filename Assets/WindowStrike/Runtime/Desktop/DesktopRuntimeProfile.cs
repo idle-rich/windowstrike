@@ -11,6 +11,8 @@ namespace WindowStrike.RuntimeDesktop
         public static int StandingHeightPixels => 72;
         public static bool IsPaused => GamePresentationVisibility.IsHidden;
 
+        internal static bool CanAutoPause => DesktopGameplaySession.Player != null;
+
         private static DesktopShortcut _source, _passthrough, _add, _quit;
         internal static bool ToggleSourcePressed => _source.Pressed(Key.F8);
         internal static bool TogglePassthroughPressed => _passthrough.Pressed(Key.F9);

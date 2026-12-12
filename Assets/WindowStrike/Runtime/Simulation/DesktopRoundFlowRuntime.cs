@@ -1,8 +1,13 @@
 using Mirror;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 using WindowStrike.Gameplay;
 using WindowStrike.RuntimeDesktop;
+
+#if UNITY_EDITOR
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("WindowStrike.Tests.Runtime")]
+#endif
 
 namespace WindowStrike.Simulation
 {
@@ -16,15 +21,29 @@ namespace WindowStrike.Simulation
         private DesktopShortcut _enter, _keypadEnter, _retry;
         private bool IsDefeat => _state == GameSessionState.Defeat;
         private bool HasDialog => IsDefeat || _state == GameSessionState.Victory;
-        private readonly DesktopStatusStrip _status = new DesktopStatusStrip();
+
+        public static Sprite MenuCursor { get; set; }
+
+        private DesktopStatusStrip _status;
         private DesktopBossFlowRuntime _boss;
         private DesktopRuntime _desktop;
         private SimulatedDesktopRuntime _simulator;
         private DesktopOverlayWindowRuntimeBase _overlay;
-        private readonly DesktopResumeControl _primary = new DesktopResumeControl();
-        private readonly DesktopResumeControl _exit = new DesktopResumeControl();
-        private GUIStyle _heading;
-        private GUIStyle _description;
+
+        public void BindHud(Canvas canvas, GameObject[] icons, Image result, Text heading)
+        {
+            _status = new DesktopStatusStrip(canvas, icons, result, heading, MenuCursor,
+                () => TryActivatePrimaryAction(), Exit);
+            if (heading.font != null && !heading.font.dynamic && heading.font.material != null
+                && heading.font.material.mainTexture != null)
+                DesktopResumeControl.Paint = _status.PaintResume;
+        }
+
+        private void OnDestroy()
+        {
+            if (DesktopResumeControl.Paint?.Target == _status)
+                DesktopResumeControl.Paint = null;
+        }
 
         private void Start()
         {
@@ -32,13 +51,21 @@ namespace WindowStrike.Simulation
             _desktop = FindObjectOfType<DesktopRuntime>();
         }
 
-        private void Update()
+        internal void RefreshHud()
         {
             _state = DesktopKeyboardControlModeRuntimeBase.BlocksDialogInput
                 ? GameSessionState.WaitingForPlayer
                 : DesktopGameplaySession.State;
             UpdateOverlayInteraction();
 
+            _status?.Present(_state, DesktopGameplaySession.Player,
+                _boss != null ? _boss.RemainingSeconds : 0);
+        }
+
+        private void Update()
+        {
+            var wasDialog = HasDialog;
+            RefreshHud();
             if (!HasDialog) return;
 
             var enter = _enter.Pressed(Key.Enter) | _keypadEnter.Pressed(Key.NumpadEnter);
@@ -46,84 +73,22 @@ namespace WindowStrike.Simulation
             var retry = IsDefeat && _retry.Pressed(Key.R)
                 && !DesktopKeyboardControlModeRuntimeBase.BlocksRetryShortcut
                 && keyboard?.ctrlKey.isPressed != true && keyboard?.altKey.isPressed != true;
-            if (enter || retry)
-            {
+            if (retry)
                 TryActivatePrimaryAction();
+            else if (enter || (wasDialog && Application.isFocused && keyboard?.jKey.wasPressedThisFrame == true))
+            {
+                if (_status?.ExitSelected == true)
+                    Exit();
+                else
+                    TryActivatePrimaryAction();
             }
         }
 
-        private void OnGUI()
+        private void Exit()
         {
-            if (DesktopKeyboardControlModeRuntimeBase.BlocksDialogInput)
-            {
-                return;
-            }
-
-            var safe = DesktopResumeControl.SafeArea(Screen.width, Screen.height);
-            if (!HasDialog)
-            {
-                var player = DesktopGameplaySession.Player;
-                if (player != null && (_state == GameSessionState.Playing || _state == GameSessionState.Respawning))
-                {
-                    var rules = WindowStrikeRunSettings.CurrentRules;
-                    _status.Draw(safe, rules, rules.RemainingLives(player.LifeCount),
-                        _boss != null ? _boss.RemainingSeconds : 0, _state == GameSessionState.Respawning);
-                }
-                return;
-            }
-
-            var scale = Mathf.Min(
-                Mathf.Clamp(safe.height / 960f, 1f, 2.5f),
-                Mathf.Min(safe.width / 392f, safe.height / 188f));
-            if (scale <= 0f)
-            {
-                return;
-            }
-
-            var panel = new Rect(safe.center.x - 180f * scale, safe.center.y - 78f * scale,
-                360f * scale, 156f * scale);
-            var previous = GUI.color;
-            GUI.color = new Color32(7, 9, 15, 250);
-            GUI.DrawTexture(panel, Texture2D.whiteTexture);
-            GUI.color = new Color32(255, 218, 92, 255);
-            GUI.DrawTexture(new Rect(panel.x, panel.y, panel.width, 3f * scale), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            var heading = IsDefeat ? "MISSION FAILED" : "MISSION COMPLETE";
-            var details = IsDefeat
-                ? WindowStrikeRunSettings.CurrentRules.DisplayName + " MODE   /   No lives left"
-                : "Desktop cleared. Ready for another round?";
-            _heading ??= new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontStyle = FontStyle.Bold,
-                normal = { textColor = new Color32(255, 218, 92, 255) }
-            };
-            _description ??= new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                normal = { textColor = new Color32(177, 190, 212, 255) }
-            };
-            _heading.fontSize = Mathf.Max(1, Mathf.RoundToInt(22f * scale));
-            _description.fontSize = Mathf.Max(1, Mathf.RoundToInt(14f * scale));
-            GUI.Label(new Rect(panel.x, panel.y + 14f * scale, panel.width, 32f * scale),
-                heading, _heading);
-            GUI.Label(new Rect(panel.x, panel.y + 46f * scale, panel.width, 28f * scale),
-                details, _description);
-            GUI.color = previous;
-
-            if (_primary.Draw(
-                new Rect(panel.x + 20f * scale, panel.y + 88f * scale, 188f * scale, 48f * scale),
-                IsDefeat ? "RETRY   [R]" : "PLAY AGAIN   [ENTER]"))
-            {
-                TryActivatePrimaryAction();
-            }
-
-            if (_exit.Draw(
-                new Rect(panel.x + 220f * scale, panel.y + 88f * scale, 120f * scale, 48f * scale),
-                "EXIT"))
-            {
+            if (HasDialog && !DesktopKeyboardControlModeRuntimeBase.BlocksDialogInput
+                && _state == DesktopGameplaySession.State)
                 Application.Quit();
-            }
         }
 
         public bool TryActivatePrimaryAction()
@@ -185,6 +150,7 @@ namespace WindowStrike.Simulation
         private void HideDialogs()
         {
             _state = GameSessionState.WaitingForPlayer;
+            _status?.Hide();
             UpdateOverlayInteraction();
         }
     }

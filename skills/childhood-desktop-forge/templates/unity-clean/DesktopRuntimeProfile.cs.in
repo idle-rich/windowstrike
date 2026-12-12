@@ -8,6 +8,7 @@ namespace WindowStrike.RuntimeDesktop
         public static bool UseTopEdges => $top;
         public static bool UsesColliders => $colliders;
         public static int StandingHeightPixels => 1;
+        internal static bool CanAutoPause => true;
         public static bool IsPaused => OverlayKeyboardFocus.Instance != null
             && OverlayKeyboardFocus.Instance.IsPaused;
 

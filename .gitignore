@@ -36,3 +36,10 @@ captures/
 # .NET test output
 /Tests/**/bin/
 
+# Private signing material belongs in the publisher's keychain.
+*.p12
+*.pfx
+*.keychain
+*.keychain-db
+*.pem
+*.key
