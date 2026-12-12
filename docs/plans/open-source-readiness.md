@@ -133,7 +133,7 @@ status: active
   - 权限、数据读取、签名、无法启动、多显示器、窗口兼容性；
   - 完成标准：`docs/faq.md` + `PRIVACY.md`。
 - [ ] **DOC-06 文档与代码对齐**
-  - 架构文档中的 `GameSessionState` 当前没有对应类型；实现或修正文档；
+  - 已对齐 `GameSessionState`、桌面输入和重试路径；继续核对目标工程结构与实际目录；
   - 完成标准：文档描述与 `Assets/WindowStrike` 实际结构一致。
 
 ### 4.2 社区文件
@@ -174,20 +174,20 @@ status: active
 - [ ] **ARCH-02 移除未用依赖与资产**
   - Addressables、Cinemachine、Tilemap、第一关地图等非 P0 内容；
   - 完成标准：公开构建只包含运行所需资产。
-- [ ] **ARCH-03 去掉字符串反射**
+- [x] **ARCH-03 去掉字符串反射**
   - 5 处 `Contra.Player` 反射改为显式适配器/接口；
   - 完成标准：输入和流程代码不再依赖字符串类型名。
 
 ### 5.2 平台与运行时
 
-- [ ] **ARCH-04 合并平台重复代码**
+- [x] **ARCH-04 合并平台重复代码**
   - macOS/Windows overlay、keyboard control、background input 抽 base + key adapter；
   - 完成标准：新增平台只需实现平台适配部分。
 - [ ] **ARCH-05 配置化参数**
   - 10Hz 采集、3 敌人上限、20 秒部署、30 秒生存等改为 ScriptableObject/Config；
   - 完成标准：核心规则可调，不重新编译。
-- [ ] **ARCH-06 实现状态机**
-  - 实现 `GameSessionState` 与转换测试，替换分散的布尔状态；
+- [x] **ARCH-06 实现状态机**
+  - 以 `GameSessionState` 派生单局状态并测试转换；暂停、Boss 计时独立于结算状态；
   - 完成标准：状态转换可单测，文档一致。
 - [ ] **ARCH-07 健壮性**
   - `DesktopRuntime` 单次异常永久降级模拟器；overlay 每秒强制重设；文本输入检测覆盖不足；
@@ -196,7 +196,7 @@ status: active
 ### 5.3 测试与构建
 
 - [ ] **TEST-01 扩充测试**
-  - runtime 状态机、输入适配器、暂停/恢复、平台规则；
+  - 已覆盖局内状态、动作按键、平台规则和本地重试/重开；待补原生暂停与恢复；
   - 完成标准：关键路径有 EditMode/PlayMode 覆盖。
 - [ ] **TEST-02 CI 覆盖**
   - 当前只跑 Core tests；可增加 tag/nightly 的 Unity EditMode/PlayMode；

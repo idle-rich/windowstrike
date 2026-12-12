@@ -12,7 +12,7 @@ namespace WindowStrike.Simulation
     /// prefabs onto newly observed window platforms. Once deployed, a fixed
     /// enemy owns a world position rather than following the source window.
     /// </summary>
-    public sealed class DesktopFixedEnemyDeploymentRuntime : MonoBehaviour
+    public sealed class DesktopFixedEnemyDeploymentRuntime : MonoBehaviour, IDesktopRoundReset
     {
         private const int FixedEnemyKindCount = 4;
         private const int MaximumFixedEnemiesPerSourceWindow = 2;
@@ -55,6 +55,9 @@ namespace WindowStrike.Simulation
         private readonly List<FixedEnemyRecord> _liveEnemies =
             new List<FixedEnemyRecord>();
 
+        private readonly HashSet<long> _visibleWindowIds = new HashSet<long>();
+        private readonly List<long> _cancelledIds = new List<long>();
+        private readonly List<float> _occupiedDesktopXs = new List<float>();
         private DesktopRuntime _desktop;
         private Camera _camera;
         private int _nextKind;
@@ -92,6 +95,7 @@ namespace WindowStrike.Simulation
             RemoveDestroyedEnemies();
 
             if (!NetworkServer.active
+                || !DesktopGameplaySession.IsPlaying
                 || battery0Prefab == null
                 || battery1Prefab == null
                 || enemy1Prefab == null
@@ -120,10 +124,10 @@ namespace WindowStrike.Simulation
                 return;
             }
 
-            var visibleWindowIds = new HashSet<long>();
+            _visibleWindowIds.Clear();
             foreach (var platform in _desktop.Registry.Platforms)
             {
-                visibleWindowIds.Add(platform.WindowId);
+                _visibleWindowIds.Add(platform.WindowId);
                 _deploymentCountByWindow.TryGetValue(
                     platform.WindowId,
                     out var deploymentCount);
@@ -155,18 +159,18 @@ namespace WindowStrike.Simulation
                 }
             }
 
-            var cancelledIds = new List<long>();
+            _cancelledIds.Clear();
             foreach (var pair in _deployAtByWindow)
             {
-                if (!visibleWindowIds.Contains(pair.Key))
+                if (!_visibleWindowIds.Contains(pair.Key))
                 {
-                    cancelledIds.Add(pair.Key);
+                    _cancelledIds.Add(pair.Key);
                 }
             }
 
-            for (var index = 0; index < cancelledIds.Count; index++)
+            for (var index = 0; index < _cancelledIds.Count; index++)
             {
-                _deployAtByWindow.Remove(cancelledIds[index]);
+                _deployAtByWindow.Remove(_cancelledIds[index]);
             }
         }
 
@@ -179,11 +183,11 @@ namespace WindowStrike.Simulation
             }
 
             var sourceEnemyCount = 0;
-            var occupiedDesktopXs = new List<float>(_liveEnemies.Count);
+            _occupiedDesktopXs.Clear();
             for (var index = 0; index < _liveEnemies.Count; index++)
             {
                 var record = _liveEnemies[index];
-                occupiedDesktopXs.Add(record.DesktopX);
+                _occupiedDesktopXs.Add(record.DesktopX);
                 if (record.SourceWindowId == platform.WindowId)
                 {
                     sourceEnemyCount++;
@@ -203,7 +207,7 @@ namespace WindowStrike.Simulation
             if (!FixedEnemyPlacementRules.TryChooseSpawnX(
                     platform.Bounds,
                     coordinateSpace.Width,
-                    occupiedDesktopXs,
+                    _occupiedDesktopXs,
                     FixedEnemyEdgePaddingPixels,
                     UnityEngine.Random.value,
                     out desktopX))

@@ -295,7 +295,13 @@ namespace Modules.FSM
             //进入转移模式
             _Is_Transfering = true;
 
-            yield return new WaitForEndOfFrame();
+            // Headless editor tests have no rendered end-of-frame callback.
+#if UNITY_EDITOR
+            if (Application.isBatchMode)
+                yield return null;
+            else
+#endif
+                yield return new WaitForEndOfFrame();
 
             //出状态事件
             tp.Source_State.OnExitInvoke();

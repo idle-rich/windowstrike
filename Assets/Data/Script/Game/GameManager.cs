@@ -10,10 +10,11 @@ using Contra.CheatCode;
 using Contra.Network;
 using Contra.Bullets;
 using WindowStrike.Gameplay;
+using WindowStrike.RuntimeDesktop;
 
 namespace Contra
 {
-    public class GameManager : MonoSingleton<GameManager>
+    public class GameManager : MonoSingleton<GameManager>, IDesktopSession
     {
         private const string GameplaySceneName = "DesktopPrototype";
 
@@ -50,6 +51,12 @@ namespace Contra
         /// </summary>
         public bool GameEnd { get; set; }
 
+        internal static bool UsesDesktopRoundFlow => SceneManager.GetActiveScene().name == GameplaySceneName;
+
+        IDesktopPlayer IDesktopSession.Player => Player.P1;
+
+        private int _mailboxId = -1;
+        private MyNetworkManager _networkManager;
         private FSM_Controller _FSMC;
 
         private bool _WindowStrikeReplayRequested;
@@ -243,6 +250,33 @@ namespace Contra
         protected override void OnAwake()
         {
             DontDestroyOnLoad(gameObject);
+            DesktopGameplaySession.Bind(this);
+        }
+
+        private void OnDestroy()
+        {
+            DesktopGameplaySession.Unbind(this);
+            if (_networkManager != null)
+                _networkManager.OnServerPlayerAdded -= OnServerPlayerAdded;
+            if (_mailboxId >= 0 && MessageManager.Inst != null)
+                MessageManager.Inst.UnRegist(_mailboxId);
+            if (_FSMC != null && FSMManager.Inst != null)
+                FSMManager.Inst.UnRegistFSMC(_FSMC);
+        }
+
+        private void OnServerPlayerAdded(NetPlayer _, NetworkConnectionToClient connection)
+        {
+            var prefab = _networkManager.spawnPrefabs.Find(candidate => candidate.name == "Player");
+            var marker = connection == NetworkServer.localConnection ? "P1SpawnPos" : "P2SpawnPos";
+            NetworkServer.Spawn(Instantiate(prefab, GameObject.Find(marker).transform.position, Quaternion.identity));
+
+            if (IsTwoPlayers && LocalPlayerNum == 2)
+            {
+                var second = Instantiate(_networkManager.playerPrefab).GetComponent<NetPlayer>();
+                NetworkServer.Spawn(second.gameObject, NetworkServer.localConnection);
+                second.SetPID(2);
+                NetworkServer.Spawn(Instantiate(prefab, GameObject.Find("P2SpawnPos").transform.position, Quaternion.identity));
+            }
         }
 
         private void Start()
@@ -255,10 +289,10 @@ namespace Contra
             SoundManager.Inst.LoadSounds();
 
             //注册一个名为GameManager的邮箱
-            MessageManager.Inst.Regist("GameManager");
+            _mailboxId = MessageManager.Inst.Regist("GameManager");
 
             //当玩家模式选择完毕时，可以开启Host/Client
-            MessageManager.Inst.CreateFilter("GameManager",
+            MessageManager.Inst.CreateFilter(_mailboxId,
                 (in GameMessage gm) => gm.Type == 0,
                 (in GameMessage gm) =>
                 {
@@ -275,18 +309,18 @@ namespace Contra
                     _FSMC.StateTransfer("Game");
                 });
             //当房间就绪时，Host开始游戏
-            MessageManager.Inst.CreateFilter("GameManager",
+            MessageManager.Inst.CreateFilter(_mailboxId,
                  (in GameMessage gm) => gm.Type == 1,
                  (in GameMessage gm) => _FSMC.CancelBlock());
             //Boss被击败
-            MessageManager.Inst.CreateFilter("GameManager",
+            MessageManager.Inst.CreateFilter(_mailboxId,
                 (in GameMessage gm) => gm.Type == 2,
                 (in GameMessage gm) =>
                 {
                     if (NetworkServer.active)
                     {
                         NetPlayer.P1.PlayerControl = false;
-                        if (SceneManager.GetActiveScene().name == GameplaySceneName)
+                        if (UsesDesktopRoundFlow)
                         {
                             StartCoroutine(WindowStrikeSuccess());
                         }
@@ -306,43 +340,13 @@ namespace Contra
                     GameObject.Find("RightWall").SetActive(false);
                 });
             //游戏结束，回到Title
-            MessageManager.Inst.CreateFilter("GameManager",
+            MessageManager.Inst.CreateFilter(_mailboxId,
                 (in GameMessage gm) => gm.Type == 3,
                 (in GameMessage gm) => _FSMC.StateExit());
 
             //当Netplayer被添加时（进入game scene以后），此时，Host为它们在对应位置生成Player
-            MyNetworkManager.Inst.OnServerPlayerAdded += (x, y) =>
-            {
-                if (y == NetworkServer.localConnection)
-                {
-                    NetworkServer.Spawn(
-                        Instantiate(
-                            MyNetworkManager.Inst.spawnPrefabs.Find((x) => x.name == "Player"),
-                            GameObject.Find("P1SpawnPos").transform.position,
-                            Quaternion.identity));
-                }
-                else
-                {
-                    NetworkServer.Spawn(
-                            Instantiate(
-                                MyNetworkManager.Inst.spawnPrefabs.Find((x) => x.name == "Player"),
-                                GameObject.Find("P2SpawnPos").transform.position,
-                                Quaternion.identity));
-                }
-
-                //本地双人的情况下
-                if (IsTwoPlayers && LocalPlayerNum == 2)
-                {
-                    NetPlayer player = Instantiate(MyNetworkManager.Inst.playerPrefab).GetComponent<NetPlayer>();
-                    NetworkServer.Spawn(player.gameObject, NetworkServer.localConnection);
-                    player.SetPID(2);
-                    NetworkServer.Spawn(
-                        Instantiate(
-                            MyNetworkManager.Inst.spawnPrefabs.Find((x) => x.name == "Player"),
-                            GameObject.Find("P2SpawnPos").transform.position,
-                            Quaternion.identity));
-                }
-            };
+            _networkManager = MyNetworkManager.Inst;
+            _networkManager.OnServerPlayerAdded += OnServerPlayerAdded;
 
             //初始化作弊码
             CheatCodeManager.AddCheatCode("30Lives",

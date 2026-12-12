@@ -12,12 +12,18 @@ using Modules.Utility;
 using Modules.FSM;
 using Contra.Network;
 using WindowStrike.Gameplay;
+using WindowStrike.RuntimeDesktop;
 using static UnityEngine.Rendering.DebugUI;
 
 namespace Contra
 {
-    public class Player : NetworkBehaviour
+    public class Player : NetworkBehaviour, IDesktopPlayer
     {
+        private int _mailboxId = -1;
+
+        Vector3 IDesktopPlayer.Position => transform.position;
+        bool IDesktopPlayer.CanControl => isActiveAndEnabled && !IsDead && NPlayer != null && NPlayer.PlayerControl;
+
         //P1的颜色（蓝）
         private static readonly Color _P1Color = new Color(64f / 255, 64f / 255, 1);
 
@@ -231,12 +237,12 @@ namespace Contra
             if (P1 == this)
             {
                 GetComponentInChildren<SpriteRenderer>().material.SetColor("_Color0", _P1Color);
-                MessageManager.Inst.Regist("P1");
+                _mailboxId = MessageManager.Inst.Regist("P1");
             }
             else if (P2 == this)
             {
                 GetComponentInChildren<SpriteRenderer>().material.SetColor("_Color0", _P2Color);
-                MessageManager.Inst.Regist("P2");
+                _mailboxId = MessageManager.Inst.Regist("P2");
             }
 
             _FSMC = new FSM_Controller();
@@ -353,7 +359,7 @@ namespace Contra
                     if (NetworkServer.active)
                     {
                         NPlayer.SetInvincible(true);
-                        DOVirtual.DelayedCall(3, () => NPlayer.SetInvincible(false)).SetId(this);
+                        DOVirtual.DelayedCall(3, () => NPlayer.SetInvincible(false), false).SetId(this);
                     }
                 });
             fsm.AddTransferPath("Common", "FallingInWater",
@@ -378,7 +384,7 @@ namespace Contra
 
             //int id = PID == 1 ? MsgID.Player0 : MsgID.Player1;
             //Msg0==1，上岸
-            MessageManager.Inst.CreateFilter(PID == 1 ? "P1" : "P2",
+            MessageManager.Inst.CreateFilter(_mailboxId,
                 (in GameMessage x) => x.Msg0.Int == 1,
                 (in GameMessage x) =>
                 {
@@ -393,7 +399,7 @@ namespace Contra
                 });
 
             //Msg0==2，跳水动画第2个关键帧
-            MessageManager.Inst.CreateFilter(PID == 1 ? "P1" : "P2",
+            MessageManager.Inst.CreateFilter(_mailboxId,
                 (in GameMessage x) => x.Msg0.Int == 2,
                 (in GameMessage x) =>
                 {
@@ -525,6 +531,11 @@ namespace Contra
             transform.position = new Vector3(spawnX, 20);
             _Rgdb.velocity = Vector2.zero;
             _Anim.SetBool("Dead", false);
+            MoveValue = Vector2.zero;
+            _JumpTrigger = false;
+            _FireTrigger = false;
+            _JumpingPending = false;
+            _jumpAssist.Reset();
             _FSMC.Run();
 
             IsDead = false;
@@ -563,11 +574,6 @@ namespace Contra
                 Physics2D.SyncTransforms();
             }
 
-            MoveValue = Vector2.zero;
-            _JumpTrigger = false;
-            _FireTrigger = false;
-            _JumpingPending = false;
-            _jumpAssist.Reset();
             if (NPlayer != null)
                 NPlayer.PlayerControl = true;
             CanRebirth = true;
@@ -603,7 +609,7 @@ namespace Contra
             _LostLife();
             NetPlayer.P1.PlaySound(SoundManager.SoundType.Other, "Dead", false);
 
-            //死亡后3s内无法借命
+            // Follow the gameplay clock so a desktop pause also suspends respawn.
             DOVirtual.DelayedCall(3, () =>
             {
                 if (!IsDead)
@@ -616,7 +622,7 @@ namespace Contra
                     NPlayer.SetPlayerActive(false);
                 }
                 CanRebirth = true;
-            }).SetId(this);
+            }, false).SetId(this);
         }
 
         [ClientRpc]
@@ -629,7 +635,6 @@ namespace Contra
         private void _LostLife()
         {
             LifeCount = WindowStrikeRunSettings.CurrentRules.ApplyLifeLoss(LifeCount);
-            GameUI.Inst.SetLifeCount(PID, LifeCount);
         }
 
         [Server]
@@ -665,9 +670,15 @@ namespace Contra
         private void OnDestroy()
         {
             DOTween.Kill(this);
-            if (FSMManager.Inst != null)
+            if (_FSMC != null && FSMManager.Inst != null)
                 FSMManager.Inst.UnRegistFSMC(_FSMC);
+            if (_mailboxId >= 0 && MessageManager.Inst != null)
+                MessageManager.Inst.UnRegist(_mailboxId);
 
+            if (ReferenceEquals(P1, this))
+                P1 = null;
+            if (ReferenceEquals(P2, this))
+                P2 = null;
         }
     }
 }

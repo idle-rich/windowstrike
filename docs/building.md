@@ -29,6 +29,20 @@ Unity EditMode tests:
 1. Open **Window → General → Test Runner**.
 2. Select **EditMode** and run all tests.
 
+To exercise scene loading, delayed Retry and Play Again with the local Mirror
+host, close the editor for this checkout and run the following from the project
+root. The smoke test uses the simulator, selects Hard, forces a fall, waits for
+deactivation, retries, signals victory and verifies a new player. It does not
+exercise native windows, real keyboard focus or the Boss encounter. Do not pass
+`-quit`: the test exits with code 0 on success or nonzero on failure.
+
+```bash
+/Applications/Unity/Hub/Editor/2021.3.19f1/Unity.app/Contents/MacOS/Unity \
+  -batchmode -nographics -projectPath "$PWD" -windowstrike-simulated \
+  -executeMethod WindowStrike.EditorTools.DesktopSessionSmoke.Run \
+  -logFile -
+```
+
 ## Local build and release (recommended)
 
 Release builds run on the local self-hosted runner (`windowstrike-macos`) or via

@@ -1,11 +1,26 @@
 using UnityEngine;
 using Mirror;
+using WindowStrike.RuntimeDesktop;
 
 namespace Contra.AI
 {
-    public class FlyAmmoBox : MonoBehaviour
+    public class FlyAmmoBox : MonoBehaviour, IDesktopPickupCarrier
     {
+        private static readonly Gun.Type[] Drops =
+        {
+            Gun.Type.Machine,
+            Gun.Type.Fireball,
+            Gun.Type.Laser,
+            Gun.Type.Shotgun,
+            Gun.Type.Rifle
+        };
+
         public Gun.Type AmmoType { get; set; }
+
+        public void InitializeRandomDrop()
+        {
+            AmmoType = Drops[Random.Range(0, Drops.Length)];
+        }
 
         private Rigidbody2D _Rgd2D;
 

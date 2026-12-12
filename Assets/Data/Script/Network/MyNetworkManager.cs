@@ -20,6 +20,8 @@ namespace Contra.Network
         // have to cast to this type everywhere.
         public static MyNetworkManager Inst => (MyNetworkManager)singleton;
 
+        private int _mailboxId = -1;
+
         public int ExpClientNum { get; set; }
 
         public NetworkDiscovery Discovery { get; private set; }
@@ -37,6 +39,14 @@ namespace Contra.Network
         /// </summary>
         public override void Awake()
         {
+            // Replay loads Title with the previous local host still registered.
+            if (dontDestroyOnLoad && singleton != null && singleton != this)
+            {
+                gameObject.SetActive(false);
+                Destroy(gameObject);
+                return;
+            }
+
             base.Awake();
             Discovery = GetComponent<NetworkDiscovery>();
         }
@@ -55,7 +65,7 @@ namespace Contra.Network
         public override void Start()
         {
             base.Start();
-            MessageManager.Inst.Regist("MyNetworkManager");
+            _mailboxId = MessageManager.Inst.Regist("MyNetworkManager");
         }
 
         /// <summary>
@@ -71,6 +81,8 @@ namespace Contra.Network
         /// </summary>
         public override void OnDestroy()
         {
+            if (_mailboxId >= 0 && MessageManager.Inst != null)
+                MessageManager.Inst.UnRegist(_mailboxId);
             base.OnDestroy();
         }
 

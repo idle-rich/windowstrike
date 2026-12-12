@@ -19,10 +19,14 @@ continue to resolve.
 | `Assets/**` | `Assets/**` | 2026-08-13 | Original snapshot, except rows below | GPL-3.0 code / KONAMI licensed assets |
 | `Packages/**` | `Packages/**` | 2026-08-13 | Original snapshot | third-party |
 | `ProjectSettings/**` | `ProjectSettings/**` | 2026-08-13 | Original snapshot, except editor version | GPL-3.0 |
-| `Assets/Data/Script/Game/Player.cs` | same path | 2026-08-13 | Removed unused runtime `UnityEditor` import; set one life (zero reserves); exposes the desktop Retry hook and defers failure handling to the desktop round dialog; 2026-12-10 added a 6-frame jump buffer and 5-frame coyote time for 60 Hz desktop input | GPL-3.0 / KONAMI licensed |
-| `Assets/Data/Script/Game/GameManager.cs` | same path | 2026-08-13 | Routes single player to `DesktopPrototype`, uses a fixed-screen Boss victory delay instead of the scrolling-map exit run, and exposes the local replay transition | GPL-3.0 / KONAMI licensed |
-| `Assets/Data/Script/UI/TitleUI.cs` | same path | 2026-08-13 | Hides the imported mode-selection pages and automatically starts a local single-player desktop run on both cold start and replay | GPL-3.0 / KONAMI licensed |
-| `Assets/Data/Script/AI/FlyAmmoBox.cs` | same path | 2026-08-14 | Makes carrier hits and weapon-pickup drops server-authoritative so the desktop pre-Boss supply loop remains synchronized | GPL-3.0 / KONAMI licensed |
+| `Assets/Data/Script/Game/Player.cs` | same path | 2026-08-13 | Removed unused runtime `UnityEditor` import; implements `IDesktopPlayer`, uses the selected life policy, resets the 60 Hz jump buffer and coyote window on respawn, and releases its mailbox on destruction | GPL-3.0 / KONAMI licensed |
+| `Assets/Data/Script/Game/GameManager.cs` | same path | 2026-08-13 | Routes single player to `DesktopPrototype`, uses a fixed-screen Boss victory delay instead of the scrolling-map exit run, and binds `IDesktopSession` for local replay and actor access | GPL-3.0 / KONAMI licensed |
+| `Assets/Data/Prefabs/Player/Animation/Player1.controller` | same path | 2026-08-13 | Removed two stale behaviour records with no matching scripts; animation clips and transitions unchanged | GPL-3.0 / KONAMI licensed |
+| `Assets/Data/Script/Modules/FSM/Sources/FSM_Controller.cs` | same path | 2026-08-13 | Batch-mode editor tests advance transitions on the next frame without waiting for rendering | GPL-3.0 |
+| `Assets/Data/Script/Network/MyNetworkManager.cs` | same path | 2026-08-13 | Reuses the persistent manager on replay and releases its message registration on destruction | GPL-3.0 |
+| `Assets/Data/Script/Network/NetPlayer.cs` | same path | 2026-08-13 | Respects desktop pause, delegates desktop results to the round dialog and clears destroyed player references | GPL-3.0 / KONAMI licensed |
+| `Assets/Data/Script/UI/TitleUI.cs` | same path | 2026-08-13 | Offers three solo modes on cold start and automatically reuses the selected mode on replay | GPL-3.0 / KONAMI licensed |
+| `Assets/Data/Script/AI/FlyAmmoBox.cs` | same path | 2026-08-14 | Implements `IDesktopPickupCarrier` for random selection; keeps hit and drop handling server-authoritative | GPL-3.0 / KONAMI licensed |
 | `Assets/Data/Script/Modules/Utility/Flag/FLag.cs` | same path | 2026-12-09 | Removed Odin Inspector using/attributes for the public tree | GPL-3.0 |
 | `ProjectSettings/ProjectVersion.txt` | same path | 2026-08-13 | Uses global `2021.3.19f1` ARM64-compatible editor rather than China `f1c1` | GPL-3.0 |
 

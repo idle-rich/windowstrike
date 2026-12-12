@@ -1,0 +1,15 @@
+{
+  "name": "WindowStrike.Tests.Runtime",
+  "rootNamespace": "WindowStrike.Tests",
+  "references": [
+    "WindowStrike.Runtime",
+    "WindowStrike.Core"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}
