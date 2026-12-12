@@ -5,11 +5,13 @@ using WindowStrike.RuntimeDesktop;
 namespace WindowStrike.Simulation
 {
     /// <summary>
-    /// Enforces the three-mobile-enemies-per-window rule on an upstream enemy.
+    /// Reserves a platform slot only for a mobile enemy.
     /// An over-capacity enemy ignores that window's top edge and keeps falling.
     /// </summary>
     public sealed class MobileEnemyPlatformOccupancyRuntime : MonoBehaviour
     {
+        private const int MaximumMobileEnemiesPerPlatform = 3;
+
         private DesktopRuntime _desktop;
         private Collider2D[] _enemyColliders;
         private long _actorId;
@@ -45,7 +47,8 @@ namespace WindowStrike.Simulation
             }
 
             ReleaseCurrentPlatform();
-            if (_desktop.Registry.TryAcquireMobileEnemy(marker.WindowId, _actorId))
+            if (_desktop.Registry.TryAcquireSlot(
+                    marker.WindowId, _actorId, MaximumMobileEnemiesPerPlatform))
             {
                 _occupiedWindowId = marker.WindowId;
                 return;
@@ -91,7 +94,7 @@ namespace WindowStrike.Simulation
 
             if (_desktop != null && _desktop.Registry != null)
             {
-                _desktop.Registry.ReleaseMobileEnemy(_occupiedWindowId, _actorId);
+                _desktop.Registry.ReleaseSlot(_occupiedWindowId, _actorId);
             }
 
             _occupiedWindowId = 0;

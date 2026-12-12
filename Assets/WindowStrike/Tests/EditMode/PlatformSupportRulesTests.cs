@@ -32,9 +32,7 @@ namespace WindowStrike.Tests
                     150,
                     190,
                     180,
-                    205,
-                    false,
-                    0),
+                    205),
                 Is.True);
 
             Assert.That(
@@ -45,40 +43,19 @@ namespace WindowStrike.Tests
                     150,
                     190,
                     205,
-                    180,
-                    false,
-                    0),
+                    180),
                 Is.False);
         }
 
         [Test]
-        public void CanEstablishSupport_FourthMobileEnemyFallsThroughButPlayerDoesNot()
+        public void CanEstablishSupport_RequiresHeadroomAndHorizontalOverlap()
         {
             var platform = new PixelRect(100, 200, 400, 300);
 
-            var mobileEnemySupported = PlatformSupportRules.CanEstablishSupport(
-                platform,
-                0,
-                60,
-                150,
-                190,
-                180,
-                205,
-                true,
-                3);
-            var playerSupported = PlatformSupportRules.CanEstablishSupport(
-                platform,
-                0,
-                60,
-                150,
-                190,
-                180,
-                205,
-                false,
-                3);
-
-            Assert.That(mobileEnemySupported, Is.False);
-            Assert.That(playerSupported, Is.True);
+            Assert.That(PlatformSupportRules.CanEstablishSupport(
+                platform, 0, 201, 150, 190, 180, 205), Is.False);
+            Assert.That(PlatformSupportRules.CanEstablishSupport(
+                platform, 0, 60, 500, 540, 180, 205), Is.False);
         }
 
         [Test]

@@ -1,141 +1,65 @@
 # Verification
 
-Run every check and record the command, result and date in `VERIFICATION.md`.
-A skipped check is a known limitation, not a pass.
+Write `VERIFICATION.md` as **scenario | setup and action | expected | observed |
+evidence | pass/fail/blocked**. Record the build identity, platform and display
+scale. Include each applicable contract rule. Fix failures and repeat the failed
+trace plus adjacent cases.
 
-## 1. Core tests without Unity
+1. **Rules.** Run the generated Core suite. Separately identify new tests for
+   the player's choices, an illegal action, desktop change and reset. Run two
+   contrasting traces through the same control path. Label automated drivers.
+2. **Build.** Run the asset check and the target's Unity commands. Require a
+   successful exit, a fresh build receipt matching the current run and the
+   corresponding executable. An interrupted build leaves previous outputs
+   unverified. Launch that exact path and correlate logs with the new session.
+3. **Simulator.** Use `-windowstrike-simulated`. Add, move, resize, overlap
+   and close windows. Try no windows, an oversized one, dense overlap and a
+   display resize. Confirm each leaves a reachable choice or recovery and that
+   the changed geometry affects both the visible cue and rule. The simulator
+   supplies rectangles without native stacking order. Test occlusion on the
+   actual desktop.
+4. **Native.** Confirm the real window source is active and run both desktop
+   checks below on each requested OS. From a fresh launch, use an actual
+   bound input and observe the intended state change. Test a tap, hold,
+   release and a legal combination. Click away,
+   type in another app, drag a window, return and repeat the action after a
+   delay. Check manual pause, focus loss while paused, resume without held-key
+   leakage, retry and exit from both play and pause. Confirm other apps remain
+   usable outside the intended control.
+5. **Handoff.** Check text and hit targets against the UI guide. Run a complete
+   attempt and a second start. Report failed or unavailable checks explicitly.
+   A process ID, a bot or passing tests alone cannot verify human input.
 
-```bash
-dotnet test Tests/WindowStrike.Core.Tests/WindowStrike.Core.Tests.csproj \
-  --configuration Release --nologo
-```
+## Desktop checks
 
-If `dotnet` is not on `PATH`, use the SDK's absolute path (for example
-`~/.dotnet/dotnet`) or add it to `PATH`.
+Record separate results for both. If the native player or a consenting tester
+is unavailable, mark the relevant checks blocked. Editor settings, simulated
+windows and a successful build are supporting evidence only.
 
-All tests must pass. New pure rules belong in `Assets/WindowStrike/Core/Gameplay/`
-with EditMode tests; the .NET project compiles both source trees directly.
+1. **Live transparency.** Use a harmless test window behind the game. Have the
+   tester move it across clear areas and interact with it. Verify that live
+   content remains visible and usable at entry, in play, after focus changes,
+   during pause and at results. Fail on an opaque screen, desktop replica,
+   full-screen dimmer or invisible input blocker. Keep observations textual;
+   no screenshots or window contents are needed.
+2. **Layout changes the strategy.** Replay one situation with identical game
+   inputs, timing and seed where applicable. Change just one window in the
+   second run. Record layout A → outcome, layout B → outcome and the action
+   the player can now exploit. Exercise open, move, resize and close on a
+   relevant window; check that rules and cues agree after each, including
+   after resume. Losing the final window must leave a clear recovery path.
+   **Static-background test:** name the useful choice lost if geometry stops
+   updating. If only visuals, UI position or pause state change, fail the
+   design and return to the first decision.
 
-## 2. Unity compile and EditMode tests
+## Unresponsive controls
 
-Rebuild the scene, which also forces a script compile:
-
-```bash
-UNITY=/Applications/Unity/Hub/Editor/2021.3.19f1/Unity.app/Contents/MacOS/Unity
-"$UNITY" -batchmode -quit -projectPath <output> \
-  -executeMethod ChildhoodForge.EditorTools.ForgeSceneBuilder.Rebuild \
-  -logFile -
-```
-
-Then run EditMode tests:
-
-```bash
-"$UNITY" -batchmode -projectPath <output> \
-  -runTests -testPlatform EditMode \
-  -testResults <output>/TestResults/EditMode.xml \
-  -logFile -
-```
-
-Do not add `-quit` to the test command: `-quit` can exit before the test run
-writes results. Unity exits by itself when the run finishes. `-executeMethod`
-returns a non-zero exit code on compile errors or an exception; check the XML
-for failures because Unity can exit 0 while reporting failed tests.
-
-## 3. Player build
-
-```bash
-"$UNITY" -batchmode -quit -projectPath <output> \
-  -buildTarget StandaloneOSX \
-  -forgeName "Tank Arena" -forgeCompany "Forge" \
-  -executeMethod ChildhoodForge.EditorTools.ForgeBuild.BuildMac -logFile -
-```
-
-Windows, when the module is installed:
-
-```bash
-"$UNITY" -batchmode -quit -projectPath <output> \
-  -buildTarget StandaloneWindows64 \
-  -executeMethod ChildhoodForge.EditorTools.ForgeBuild.BuildWindows -logFile -
-```
-
-A build is done when the app/binary exists and the log contains no compile
-errors. A development build is acceptable for the slice; a release build needs
-the macOS signing decision recorded.
-
-## 4. GUI smoke run
-
-The desktop runtime needs a logged-in GUI session. In CI, use a self-hosted
-runner with an active console session; `-batchmode -nographics` cannot exercise
-overlay, input or window geometry.
-
-Launch in simulation so the run does not depend on a clean desktop:
-
-```bash
-"<output>/Builds/macOS/ForgeGame.app/Contents/MacOS/ForgeGame" \
-  -windowstrike-simulated -screen-width 1280 -screen-height 720 \
-  -logFile <output>/smoke.log
-```
-
-Confirm:
-
-- The window opens and the game loop is visible.
-- `P` adds a simulated window; `F8` switches to the real desktop source.
-- The recipe's start → win/lose → restart path completes.
-- No unhandled exception or repeated warning in `smoke.log`.
-- Closing and reopening the build still starts cleanly.
-
-If no GUI session is available, record that limitation and do not claim a smoke
-pass.
-
-## 5. Asset audit
-
-```bash
-python3 -I <skill-dir>/scripts/audit_assets.py \
-  --assets Assets/Forge/Assets \
-  --manifest Assets/Forge/Assets/asset-manifest.json \
-  --out . --check
-```
-
-Add `--allow-license-ref` only when the manifest uses a documented
-`LicenseRef-*` grant with a non-empty `license_file`.
-
-The first run writes `ASSET-LICENSES.md` and `provenance.json`; `--check` fails
-if either is stale. A clean audit exits 0. Confirm:
-
-- Every shipped media file has a license and source.
-- No rejected license (NC, ND, GPL-2.0-only, unknown).
-- `LICENSES/` contains the upstream license texts.
-- The shipped build does not include unused assets that lack a license.
-
-## 6. Privacy check
-
-Read the diff, not just the tests:
-
-- The desktop adapters receive only window ID, process ID, bounds, visibility
-  and revision. No title, text, screenshot, filename or content.
-- No code moves, resizes, closes or controls another application's window.
-- Logs do not print window titles or user content.
-- Simulated windows are clearly labeled and only run in the editor or with
-  `-windowstrike-simulated`.
-
-## 7. IP check
-
-Search the shipped project and build strings for the reference game's marks:
-
-```bash
-grep -RniE "\bmario\b|\bsuper mario\b|\bcontra\b|超级玛丽|魂斗罗|赤色要塞|\bjackal\b|\bbattle city\b|坦克大战|\bbomberman\b|泡泡龙|雷电" \
-  Assets README.md Builds 2>/dev/null
-```
-
-The reference may appear in `GAME-BRIEF.md` and in internal design notes. It
-must not appear in the shipped UI, README, build name, executable name, asset
-names or store text. Replace it with the neutral title before building.
-
-## 8. Delivery check
-
-- `README.md` covers controls, build/run, known limitations and licenses.
-- `LICENSE` is GPL-3.0; `NOTICE` credits WindowStrike.
-- `ASSET-LICENSES.md` and `provenance.json` are current.
-- `PRIVATE_ASSETS.md` exists only for an unpublished local build, and the asset
-  directory is git-ignored.
-- A fresh clone can run the README steps without asking a question.
+Reproduce with `-forgeDiag`. See `forge-diag.log` in the player's
+`Application.persistentDataPath`. Compare the current five-second intervals
+during one deliberate action. A stationary frame count suggests a stalled loop.
+Check focus and both pause flags before interpreting `unityInput` and
+`nativeInput`. If one source responds, inspect the merge and edge sampling.
+If neither does, verify the build, active window, key mapping and OS support
+before suggesting permissions. If input arrives, trace the action through
+state, collision and feedback. Only use aggregate diagnostics; never record
+keys, window contents or text. Leave diagnostics off for delivery.

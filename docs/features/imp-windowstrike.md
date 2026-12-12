@@ -70,7 +70,7 @@ Mac 阶段不得声称完成：
 - Windows 鼠标穿透、WinEvent hook、Raw Input 后台动作；
 - Windows DPI、显卡、锁屏、虚拟桌面和异常退出验收。
 
-截至 2026-08-29，当前 Mac 开发机已经完成真实窗口动态枚举、100ms 轮询、主显示器裁剪、前后层级遮挡裁剪、Retina 桌面点到 Unity 渲染像素映射、透明置顶覆盖层与默认鼠标穿透。透明守护会定期重申 `NSWindow` 和 Unity `CAMetalLayer` 的透明状态，避免异步重建背景层时整局停留在黑色背景。运行时只读取窗口 ID、进程 ID、层级、透明度和矩形；不读取标题、文本、截图或文件内容。普通桌面点击、按钮操作以及窗口拖动/缩放均保持战斗运行；获得 macOS Accessibility 授权后，只有其他应用中获得焦点的控件被标识为可编辑文本控件时，才自动暂停全局游戏时间和音效、隐藏全部游戏 Renderer、Canvas 与 IMGUI 面板，并只保留右侧小型 `CONTINUE GAME` 控件。该判断只读取控件 role/subrole 和属性是否可写，不读取用户输入或控件文本。无论是否授权，用户都可以在任意应用中按 `Esc` 手动进入或退出相同的暂停状态。首次启动若尚未获得权限，标题场景显示可选的 `INPUT PAUSE OPTIONS`：用户可打开系统设置启用自动暂停，也可选择 `PLAY WITH ESC` 直接进入战场。开发构建对嵌套 Unity 代码重新签名，并为外层应用写入稳定的本地 designated requirement；从旧临时签名升级时需将辅助功能中的 WindowStrike 开关关闭再打开一次，后续同一开发身份重打包可继续匹配。点击继续控件、再次按 `Esc` 或在任意应用中按 `Control+Option+R` 会恢复完整画面、运行状态与键盘焦点。桌面战场运行期间应用切换为 AppKit accessory activation policy，从 Dock 隐藏图标；返回标题场景时恢复。输入适配器只读取 `W/A/S/D/J/K` 六个动作键、`Esc` 和这一恢复组合键，不记录键历史或文本；`J/K` 使用焦点内按下事件兜底，死亡/结算弹窗会暂时关闭穿透并将焦点交还游戏。
+截至 2026-08-29，当前 Mac 开发机已经完成真实窗口动态枚举、100ms 轮询、主显示器裁剪、前后层级遮挡裁剪、Retina 桌面点到 Unity 渲染像素映射、透明置顶覆盖层与默认鼠标穿透。透明守护会定期重申 `NSWindow` 和 Unity `CAMetalLayer` 的透明状态，避免异步重建背景层时整局停留在黑色背景。运行时只读取窗口 ID、进程 ID、层级、透明度和矩形；不读取标题、文本、截图或文件内容。普通桌面点击、按钮操作以及窗口拖动/缩放均保持战斗运行；获得 macOS Accessibility 授权后，只有其他应用中获得焦点的控件被标识为可编辑文本控件时，才自动暂停全局游戏时间和音效、隐藏全部游戏 Renderer、Canvas 与 IMGUI 面板，并只保留右侧小型 `CONTINUE [ESC]` 控件。该判断只读取控件 role/subrole 和属性是否可写，不读取用户输入或控件文本。无论是否授权，用户都可以在任意应用中按 `Esc` 手动进入或退出相同的暂停状态。模式选择页不阻断开局，用户可按 `O` 或点击 `AUTO PAUSE SETTINGS` 主动申请权限。开发构建对嵌套 Unity 代码重新签名，并为外层应用写入稳定的本地 designated requirement；从旧临时签名升级时需将辅助功能中的 WindowStrike 开关关闭再打开一次，后续同一开发身份重打包可继续匹配。点击继续控件、再次按 `Esc` 或在任意应用中按 `Control+Option+R` 会恢复完整画面、运行状态与键盘焦点。桌面战场默认保留 Dock 图标，以便用 Cmd+Tab 切回游戏；前台按 `F10` 可退出。输入适配器只读取 `W/A/S/D/J/K` 六个动作键、`Esc` 和这一恢复组合键，不记录键历史或文本；`J/K` 使用焦点内按下事件兜底，死亡/结算弹窗会暂时关闭穿透并将焦点交还游戏。
 
 Windows 端现已实现 `EnumWindows` + DWM frame bounds、cloaked/最小化/样式过滤、7 类 WinEvent 标脏与 1 秒全量校正、Unity HWND 透明置顶和鼠标穿透、六动作键后台状态、普通桌面操作与拖动期间继续战斗、检测到系统文本 caret 或标准编辑控件后暂停隐藏、右侧恢复控件与 `Control+Alt+R`。macOS 与 Windows 共用同一个画面隐藏服务和 Overlay 抽象。Unity Windows Mono Build Support 已安装，`StandaloneWindows64` Development Build 交叉构建成功；Windows 11 浏览器自绘输入框等场景仍以真机验收为准。
 
@@ -158,9 +158,8 @@ public sealed class WindowPlatformState
 {
     public long WindowId;
     public PixelRect Bounds;
-    public int MobileEnemyOccupancy;
-    public double FirstStableAt;
-    public double? FixedEnemyDeadline;
+    public int Occupancy;
+    public double StableSinceSeconds;
 }
 ```
 
@@ -170,7 +169,8 @@ public sealed class WindowPlatformState
 - 同一帧合并多个位置变化，只应用最后一个 bounds；
 - Collider 与窗口对象池化；
 - 窗口消失后释放 Collider 和 pending deployment；
-- 已生成固定敌人不在 Platform Registry 中持有父子关系。
+- 注册表只负责通用占位与释放，移动敌人的容量由 `MobileEnemyPlatformOccupancyRuntime` 传入；
+- 固定敌人部署时间由玩法层维护，已生成固定敌人不在 Platform Registry 中持有父子关系。
 
 ### 3.3 Gameplay
 

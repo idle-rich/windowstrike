@@ -5,7 +5,7 @@ namespace WindowStrike.Platforms
 {
     public sealed class WindowPlatformState
     {
-        private readonly HashSet<long> _mobileEnemyIds = new HashSet<long>();
+        private HashSet<long> _occupants;
 
         internal WindowPlatformState(DesktopWindowSnapshot snapshot, double stableSinceSeconds)
         {
@@ -23,26 +23,29 @@ namespace WindowStrike.Platforms
 
         public double StableSinceSeconds { get; internal set; }
 
-        public int MobileEnemyOccupancy => _mobileEnemyIds.Count;
+        public int Occupancy => _occupants?.Count ?? 0;
 
-        internal bool ContainsMobileEnemy(long actorId)
+        internal bool TryAcquireSlot(long actorId, int capacity)
         {
-            return _mobileEnemyIds.Contains(actorId);
+            if (Occupancy >= capacity)
+            {
+                return _occupants != null && _occupants.Contains(actorId);
+            }
+
+            // Geometry-only games never allocate an occupancy set.
+            _occupants ??= new HashSet<long>();
+            _occupants.Add(actorId);
+            return true;
         }
 
-        internal bool TryAddMobileEnemy(long actorId)
+        internal bool ReleaseSlot(long actorId)
         {
-            return _mobileEnemyIds.Add(actorId);
+            return _occupants != null && _occupants.Remove(actorId);
         }
 
-        internal bool RemoveMobileEnemy(long actorId)
+        internal void ClearSlots()
         {
-            return _mobileEnemyIds.Remove(actorId);
-        }
-
-        internal void ClearMobileEnemies()
-        {
-            _mobileEnemyIds.Clear();
+            _occupants = null;
         }
     }
 }

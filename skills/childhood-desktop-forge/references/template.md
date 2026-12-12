@@ -1,202 +1,62 @@
-# Clean template contract
+# Unity host setup
 
-The clean project is a subset of WindowStrike, not the Contra baseline. It
-contains the window-geometry runtime and the Core tests, and nothing that
-carries original assets or Mirror networking.
+Run from the installed skill directory. A distribution zip includes its own
+`host/`. A repository skill resolves the checkout automatically. For a raw
+copy without either, pass `--from "$CHECKOUT"` using the same revision of
+[WindowStrike](https://github.com/idle-rich/windowstrike). Prefer the bundled
+zip to guessing a branch. Use `python3 -I scripts/scaffold.py --help` for flags.
+Choose a fresh output directory outside the installed skill:
 
-## What the scaffold copies
-
-| Copied | Why |
-| --- | --- |
-| `Assets/WindowStrike/Core/` | Pure C# geometry, filtering, platform and jump-assist rules |
-| `Assets/WindowStrike/Runtime/Desktop/` | macOS CoreGraphics, Windows User32/DWM, overlay window, pause and focus adapters |
-| `Assets/WindowStrike/Runtime/Simulation/SimulatedDesktopRuntime.cs` | Editor and `-windowstrike-simulated` window editor |
-| `Assets/WindowStrike/Runtime/Simulation/SimulatedWindowColliderRuntime.cs` | Projects each window's top edge as a one-way collider |
-| `Assets/WindowStrike/Runtime/Simulation/SimulatedWindowPlatformMarker.cs` | Identity marker for generated platform objects |
-| `Assets/WindowStrike/Tests/EditMode/` | Existing pure-logic NUnit tests |
-| `Tests/WindowStrike.Core.Tests/` | Runs Core tests without a Unity license |
-| `templates/unity-clean/Editor/` | Scene builder and macOS/Windows build methods |
-| `templates/unity-clean/Runtime/` | `DesktopRectMapper` and full-window cover colliders |
-| `templates/unity-clean/Core/` | `JumpAssistState` fallback when the checkout predates it |
-
-Not copied: `Assets/Data`, `Assets/Scenes`, `Assets/Mirror`,
-`Assets/ThirdParty/ContraUnity`, the Contra simulation runtimes
-(`DesktopEnemySpawnerRuntime`, `DesktopBossFlowRuntime`, round flow, ammo boxes,
-fixed enemy deployment), the Contra-bound background input adapters and the
-upstream build script.
-
-The scaffold rewrites `WindowStrike.Runtime.asmdef` to reference only
-`WindowStrike.Core`; the original file references `Mirror` for the Contra
-simulation runtimes.
-
-## Project layout
-
-```text
-<output>/
-  Assets/
-    WindowStrike/
-      Core/                  # pure rules; add new rules here
-      Runtime/Desktop/       # desktop adapters (shared)
-      Runtime/Simulation/    # simulator + top-edge collider
-      Tests/EditMode/        # add tests for new Core rules
-    Forge/
-      Assets/                # downloaded art/audio/fonts
-      Runtime/               # the game's Unity glue
-      Editor/                # ForgeSceneBuilder, ForgeBuild
-      Scenes/DesktopPrototype.unity
-  Packages/manifest.json
-  ProjectSettings/ProjectVersion.txt
-  Tests/WindowStrike.Core.Tests/
+```sh
+python3 -I scripts/scaffold.py "$NEW_PROJECT" --geometry query
 ```
 
-## Scene contract
+Choose one projection. `query` exposes eligible primary-screen rectangles, including
+overlap, for game-defined relationships and collision. Windows excludes
+cross-screen windows; macOS clips to the primary display. `top` exposes the
+largest visible top segment per native window with one-way edges. Set
+`DesktopRuntimeProfile.StandingHeightPixels` in desktop units for the intended
+clearance. `solid` adds full-rectangle colliders. For layouts needing filtering,
+scaling or mixed rules, select `query` and implement the projection once in
+the game. No implicit floor. Add `--jump-assist` only for buffered jumping
+and `--cardinal-heading` only for retained four-way heading. Each supplies
+tested math, not an automatic binding.
 
-The runtime bootstraps itself when a scene named **exactly** `DesktopPrototype`
-loads. `DesktopRuntime.HandleSceneLoaded` checks `scene.name`, creates a
-`DontDestroyOnLoad` host, adds `DesktopRuntime`, `SimulatedWindowColliderRuntime`
-and, in simulation, `SimulatedDesktopRuntime`.
+## Preserve the transparent overlay
 
-`ForgeSceneBuilder` creates the minimum scene:
+Keep the generated windowed player, framebuffer alpha and native overlay.
+The active on-screen MainCamera clears to a solid color with alpha zero.
+Use depth-only or no clear for extra overlay cameras. Keep native mouse
+pass-through enabled outside game controls. The simulator is a development
+fallback. A camera check cannot detect an opaque UI panel or verify OS compositing.
 
-- `Main Camera`, tagged `MainCamera`, orthographic, at `z = -10`.
-- `Screen Bottom Floor`, a `BoxCollider2D` whose top edge sits at the camera's
-  lower bound, on the `Ground` layer.
-- The scene added to Build Settings.
+## Connect the loop
 
-Add the game root either in the scene or with
-`[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]`.
-The latter keeps the scene minimal and survives scene rebuilds.
+1. Put deterministic rules in `Assets/WindowStrike/Core/Gameplay` and NUnit
+   cases in `Assets/WindowStrike/Tests/EditMode`. Keep Unity types in adapters.
+2. Create `Assets/Forge/Runtime/ForgeGame.cs` with a concrete `ForgeGame :
+   MonoBehaviour`. The scene builder attaches it once. Bind in `Start`, after
+   `DesktopPrototype` loads. Read `DesktopRuntime.Registry.Platforms` and
+   `ChildhoodForge.DesktopRectMapper.ToWorldRect(desktop, camera, bounds)`.
+   Recalculate on window revisions, removal and render/coordinate-space changes.
+   Read only geometry and visibility. Leave other apps' contents and windows alone.
+3. In `Update`, use `ChildhoodForge.OverlayKeyboardFocus.Instance`. Gate
+   presentation and game simulation with `IsPaused`. Sample each bound key
+   every active frame with `DesktopActionInput.Held(KeyCode)` or `Pressed(KeyCode)`.
+   Buffer edges for physics ticks. Focused common bindings have native fallback.
+   Document the actual bindings and reserve the host shortcuts shown in the
+   generated README. The default pauses on focus loss. If simulation must
+   continue during layout edits, set `PauseOnFocusLoss=false` and define a safe
+   no-input state. Otherwise reconcile geometry before accepting the next action
+   after resume. Never let a focus change silently discard a layout edit.
+   The host owns pause and quit. Localize `ResumeLabel`, `RefocusLabel` and `ResumeFont`.
+4. Launch the generated project's tests and build using its README. Rebuild
+   the scene after entry or builder changes. The builder **replaces** the
+   generated scene, so preserve manual edits before using it. Keep the scene
+   name and the single persistent desktop host. The player build requires a
+   connected entry point. Give each project its own product identity.
 
-Do not rename the scene. If a recipe needs a different scene name, patch
-`DesktopRuntime.HandleSceneLoaded` in the same change.
-
-## Runtime API
-
-`DesktopRuntime` owns the active source and the registry:
-
-```csharp
-var desktop = FindObjectOfType<WindowStrike.RuntimeDesktop.DesktopRuntime>();
-var space = desktop.CoordinateSpaceBounds;       // PixelRect, top-left origin
-foreach (var platform in desktop.Registry.Platforms)
-{
-    PixelRect bounds = platform.Bounds;          // physical desktop pixels
-    long id = platform.WindowId;
-    // platform.StableSinceSeconds tells you how long the window has settled.
-}
-```
-
-`PixelRect` uses top-left origin, right/bottom exclusive, Y growing downwards.
-`DesktopCoordinateMapping` converts desktop pixels into Unity render pixels;
-never mix the two spaces.
-
-`Assets/Forge/Runtime/DesktopRectMapper.cs` is pre-copied in namespace
-`ChildhoodForge` (add `using ChildhoodForge;`). It converts a `PixelRect` into a
-world-space `Rect`:
-
-```csharp
-var rect = DesktopRectMapper.ToWorldRect(desktop, camera, platform.Bounds);
-```
-
-The file is the single source of truth; do not reimplement the projection in a
-recipe.
-
-## Top-edge vs full-rectangle recipes
-
-`SimulatedWindowColliderRuntime` creates one one-way `EdgeCollider2D` per window
-top edge. It is correct for `platformer` and `bubble-ricochet`.
-
-`topdown-arena` and `vertical-shooter` need the whole window rectangle as a
-solid obstacle. `Assets/Forge/Runtime/WindowRectangleColliderRuntime.cs` is
-pre-copied; it disables the edge collider, creates a `BoxCollider2D` per window,
-follows the rectangle and destroys cover when the window disappears.
-
-`SimulatedWindowColliderRuntime` is added by the bootstrap after `DesktopRuntime`
-is created. If your component runs in `Awake`, find it on the same host object;
-if it is not there yet, disable it from `Start` or `LateUpdate` instead.
-
-Add the rectangle component from a scene bootstrap:
-
-```csharp
-var desktop = FindObjectOfType<DesktopRuntime>();
-desktop.gameObject.AddComponent<WindowRectangleColliderRuntime>();
-```
-
-The original top-edge colliders remain in the scene but disabled; the rectangle
-component owns the cover for this recipe.
-
-## Layers and physics
-
-`ForgeSceneBuilder` ensures a `Ground` layer exists at the first free user layer
-(index 8+). Top-edge colliders and the screen floor use it. A player ground check
-can then use:
-
-```csharp
-private static readonly int GroundMask = LayerMask.GetMask("Ground");
-```
-
-The scaffold writes a `TimeManager.asset` with a fixed timestep of
-`0.0166666667` (60 Hz), regardless of the source checkout's setting.
-`JumpAssistState`'s 6-frame jump buffer and 5-frame coyote time assume that
-rate; keep 60 Hz or rescale the constants.
-
-`WindowPlatformRegistry` only accepts windows that are `Visible` and have a
-valid rectangle. Minimized, hidden and cloaked windows disappear from the
-registry; actors are never parented to windows, so a moving window invalidates
-support instead of carrying the player.
-
-## Input and pause
-
-The clean template uses the legacy Input Manager (`Input.GetAxisRaw`,
-`Input.GetKeyDown`). New Input System is not copied.
-
-The clean scaffold removes `MacOsBackgroundGameplayInputRuntime` and its Windows
-counterpart, and strips their `AddComponent` lines from `DesktopRuntime`. They
-bind to `Contra.Player` via reflection and are not part of a clean project. Use
-focused-window input for the slice.
-
-The overlay is click-through by design, so clicking the desktop does not focus
-the player window. Use `Cmd+Tab` (macOS) or `Alt+Tab` (Windows) to focus the game
-for focused-window input, or copy WindowStrike's native key-polling pattern and
-bind it to the recipe's own player component for seamless play while another
-app is focused.
-
-`Esc` pause, focus-aware auto-pause and mouse pass-through come from the copied
-`MacOsKeyboardControlModeRuntime` / `WindowsKeyboardControlModeRuntime` and the
-overlay runtimes. Keep them: they are generic and they preserve the privacy
-boundary.
-
-## Build methods
-
-`templates/unity-clean/Editor/ForgeSceneBuilder.cs` and `ForgeBuild.cs` are
-copied to `Assets/Forge/Editor/`. Batch commands:
-
-```bash
-UNITY=/Applications/Unity/Hub/Editor/2021.3.19f1/Unity.app/Contents/MacOS/Unity
-
-"$UNITY" -batchmode -quit -projectPath <output> \
-  -executeMethod ChildhoodForge.EditorTools.ForgeSceneBuilder.Rebuild -logFile -
-
-"$UNITY" -batchmode -quit -projectPath <output> \
-  -buildTarget StandaloneOSX \
-  -forgeName "Tank Arena" -forgeCompany "Forge" \
-  -executeMethod ChildhoodForge.EditorTools.ForgeBuild.BuildMac -logFile -
-
-"$UNITY" -batchmode -quit -projectPath <output> \
-  -buildTarget StandaloneWindows64 \
-  -executeMethod ChildhoodForge.EditorTools.ForgeBuild.BuildWindows -logFile -
-```
-
-Outputs are `Builds/macOS/ForgeGame.app` and `Builds/Windows/ForgeGame.exe`.
-The build method changes the active target when needed; Windows builds require
-the Unity Windows Build Support module. `-forgeName` and `-forgeCompany` set
-`PlayerSettings.productName` and `companyName`, so the shipped build uses the
-neutral title; set the same values in Player Settings for editor builds.
-
-## What stays out
-
-- `Assets/Data`, `Assets/Scenes`, `Assets/Mirror`: Contra baseline and
-  networking; not cleared for a new project.
-- `WindowStrikeBuild.cs`: depends on upstream scenes, Addressables and the
-  Contra prefabs.
-- Addressables, Cinemachine, DOTween, Odin, URP: the clean runtime does not need
-  them. Add a package only when the recipe uses it, and record its license.
+Use Unity 2021.3.19f1 and .NET 8 when available. Check installed editors, the
+license and target module early. If a prerequisite is unavailable, finish safe
+source and test work, report the exact missing step and leave reproducible
+commands. Never report a build for an untested target as working.

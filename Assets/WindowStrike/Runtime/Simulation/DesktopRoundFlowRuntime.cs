@@ -24,9 +24,20 @@ namespace WindowStrike.Simulation
         private bool _showSuccessDialog;
         private bool _interactionRequired;
         private DesktopOverlayWindowRuntimeBase _overlay;
+        private readonly DesktopResumeControl _primary = new DesktopResumeControl();
+        private readonly DesktopResumeControl _exit = new DesktopResumeControl();
+        private GUIStyle _heading;
+        private GUIStyle _description;
 
         private void Update()
         {
+            if (DesktopKeyboardControlModeRuntimeBase.BlocksDialogInput)
+            {
+                // The pause control is the only clickable region until resume.
+                ReleaseInteraction();
+                return;
+            }
+
             if (_player == null)
             {
                 FindPlayer();
@@ -129,31 +140,53 @@ namespace WindowStrike.Simulation
 
         private void OnGUI()
         {
-            if (GamePresentationVisibility.IsHidden
+            if (DesktopKeyboardControlModeRuntimeBase.BlocksDialogInput
                 || (!_showDeathDialog && !_showSuccessDialog))
             {
                 return;
             }
 
-            var panel = new Rect(
-                (Screen.width - 360f) * 0.5f,
-                (Screen.height - 150f) * 0.5f,
-                360f,
-                150f);
-            GUI.Box(
-                panel,
-                _showDeathDialog
-                    ? $"MISSION FAILED — {WindowStrikeRunSettings.CurrentRules.DisplayName} MODE"
-                    : "MISSION COMPLETE");
-            GUI.Label(
-                new Rect(panel.x + 30f, panel.y + 38f, 300f, 26f),
-                _showDeathDialog
-                    ? GetDeathMessage()
-                    : "The desktop battlefield has been cleared.");
+            var safe = DesktopResumeControl.SafeArea(Screen.width, Screen.height);
+            var scale = Mathf.Min(
+                Mathf.Clamp(safe.height / 1080f, 1f, 2f),
+                Mathf.Min(safe.width / 392f, safe.height / 188f));
+            if (scale <= 0f)
+            {
+                return;
+            }
 
-            if (GUI.Button(
-                new Rect(panel.x + 35f, panel.y + 88f, 130f, 38f),
-                _showDeathDialog ? "RETRY" : "PLAY AGAIN"))
+            var panel = new Rect(safe.center.x - 180f * scale, safe.center.y - 78f * scale,
+                360f * scale, 156f * scale);
+            var previous = GUI.color;
+            GUI.color = new Color32(7, 9, 15, 250);
+            GUI.DrawTexture(panel, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            var heading = _showDeathDialog ? "MISSION FAILED" : "MISSION COMPLETE";
+            var details = _showDeathDialog
+                ? WindowStrikeRunSettings.CurrentRules.DisplayName + " MODE   /   No lives left"
+                : "Desktop cleared. Ready for another round?";
+            _heading ??= new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                normal = { textColor = new Color32(255, 218, 92, 255) }
+            };
+            _description ??= new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = new Color32(177, 190, 212, 255) }
+            };
+            _heading.fontSize = Mathf.Max(1, Mathf.RoundToInt(22f * scale));
+            _description.fontSize = Mathf.Max(1, Mathf.RoundToInt(14f * scale));
+            GUI.Label(new Rect(panel.x, panel.y + 14f * scale, panel.width, 32f * scale),
+                heading, _heading);
+            GUI.Label(new Rect(panel.x, panel.y + 46f * scale, panel.width, 28f * scale),
+                details, _description);
+            GUI.color = previous;
+
+            if (_primary.Draw(
+                new Rect(panel.x + 20f * scale, panel.y + 88f * scale, 188f * scale, 48f * scale),
+                _showDeathDialog ? "RETRY   [R]" : "PLAY AGAIN"))
             {
                 if (_showDeathDialog)
                 {
@@ -165,20 +198,12 @@ namespace WindowStrike.Simulation
                 }
             }
 
-            if (GUI.Button(
-                new Rect(panel.x + 195f, panel.y + 88f, 130f, 38f),
+            if (_exit.Draw(
+                new Rect(panel.x + 220f * scale, panel.y + 88f * scale, 120f * scale, 48f * scale),
                 "EXIT"))
             {
                 Application.Quit();
             }
-        }
-
-        private static string GetDeathMessage()
-        {
-            var rules = WindowStrikeRunSettings.CurrentRules;
-            return rules.TotalLives == 1
-                ? "Your only life is lost. Retry resets the boss clock. R"
-                : $"All {rules.TotalLives} lives lost. Retry resets the boss clock. R";
         }
 
         private void PlayAgain()
@@ -234,10 +259,18 @@ namespace WindowStrike.Simulation
 
         private void OnDisable()
         {
+            ReleaseInteraction();
+        }
+
+        private void ReleaseInteraction()
+        {
             if (_interactionRequired)
             {
                 _interactionRequired = false;
-                _overlay?.SetInteractionRequired(false);
+                if (_overlay != null)
+                {
+                    _overlay.SetInteractionRequired(false);
+                }
             }
         }
     }

@@ -395,11 +395,11 @@ namespace Contra
         {
             if (MainCamera != null)
                 GeometryUtility.CalculateFrustumPlanes(MainCamera, _FrustumPlanes);
-        }
 
-        private void FixedUpdate()
-        {
-            if (Keyboard.current.escapeKey.wasPressedThisFrame)
+            // Esc belongs to the desktop pause controller. Use a frame edge
+            // here so quit also works while the physics clock is paused.
+            if (Application.isFocused && Keyboard.current != null
+                && Keyboard.current.f10Key.wasPressedThisFrame)
                 Application.Quit();
         }
 

@@ -14,7 +14,11 @@ namespace ChildhoodForge
             Camera camera,
             PixelRect bounds)
         {
-            var space = desktop.CoordinateSpaceBounds;
+            return ToWorldRect(desktop.CoordinateSpaceBounds, camera, bounds);
+        }
+
+        internal static Rect ToWorldRect(PixelRect space, Camera camera, PixelRect bounds)
+        {
             var depth = Mathf.Abs(camera.transform.position.z);
 
             var topLeft = camera.ScreenToWorldPoint(new Vector3(

@@ -1,158 +1,89 @@
 ---
 name: childhood-desktop-forge
-description: Turn a childhood game reference (坦克大战, 超级玛丽, 赤色要塞, 泡泡龙, 雷电) into a playable single-player desktop-interactive Unity mini-game. Use when the user wants a classic game remade for the desktop, a mini-game built on WindowStrike's window geometry, or license-cleared assets for one.
+description: Build or improve original single-player Unity games on a transparent desktop overlay where real application windows shape play. Use for classic gameplay references, new window-based mechanics, WindowStrike prototypes, or asset audits for these games.
 ---
 
 # Childhood Desktop Forge
 
-Build a 5–10 minute single-player vertical slice in which the level is the user's
-real desktop: window top edges are platforms, or full window rectangles are
-cover, depending on the recipe. The reference game supplies genre and feel only.
-The build ships with a neutral name, original or license-cleared assets, and no
-original characters, art, music, or levels.
+**The live desktop is the game world.** Render a transparent overlay above
+real applications. Draw only game objects, local effects and compact controls.
+Keep the desktop visible and usable outside interactive targets, including
+during entry, pause and results. Never cover it with a full-screen backdrop,
+a screenshot or a wallpaper replica.
 
-Paths in this skill are relative to the skill's base directory, which the
-harness prints when the skill loads.
+**Make window layout a player action.** Give the player a reason to rearrange
+a real window to change a core decision. Apply the updated geometry during
+play or immediately on resume. If freezing the layout into a static background
+leaves the same strategies available, redesign the mechanic.
 
-## Inputs
+Work in the user's language. For a one-line request, own the defaults,
+implementation, tuning and local build.
+Use the current desktop OS, a new empty sibling project, one short session and
+original visuals unless the user specifies otherwise. Reserve questions for
+blocking choices. Keep the brief and checklists in the project, not in chat.
+Paths below are relative to this skill. For an audit alone, follow
+[asset licensing](references/asset-licensing.md) and report unresolved files.
 
-| Input | Default | Meaning |
-| --- | --- | --- |
-| reference | required | The game the user names, e.g. 坦克大战 |
-| recipe | inferred | `platformer`, `topdown-arena`, `vertical-shooter`, `bubble-ricochet` |
-| output | `./forge/<slug>` | New project directory |
-| assets | none | Optional directory of user-supplied assets; passes the same gate |
-| platform | macOS | Primary build target; Windows is optional |
-| name | neutral | Shipped title, e.g. `Tank Arena`, `Sky Hopper` |
+## 1. Find the decision
 
-Ask only when the answer changes the core loop. Otherwise infer it, record the
-assumption in `GAME-BRIEF.md`, and continue. Write the brief, README and in-game
-text in the user's language; keep code identifiers, manifest fields and SPDX
-identifiers in English.
+For **a named classic or unfamiliar rules**, follow
+[gameplay research](references/research.md) before selecting mechanics. For a
+new idea, start with the user's verbs. For an existing game, reproduce the
+current loop and identify the friction before editing it.
 
-## Recipe map
+Identify a real window property that affects the player's intended experience.
+Describe what the player can see, choose and change.
 
-| Reference | Recipe | Desktop mechanic |
-| --- | --- | --- |
-| 超级玛丽, Sonic-like | `platformer` | Window top edges are one-way platforms; climb and collect |
-| 坦克大战, Battle City | `topdown-arena` | Full window rectangles are cover; waves attack a base |
-| 赤色要塞, Jackal | `topdown-arena` (run-and-gun variant) | Windows block movement and bullets; rescue and extract |
-| 雷电, 1942, Tyrian | `vertical-shooter` | Windows block bullets; move them to open lanes |
-| 泡泡龙, Puzzle Bobble | `bubble-ricochet` | Window edges reflect projectiles; match-3 |
+**Exit:** predict two outcomes from the same starting state and input, changing
+only one window. Explain which choice becomes possible or preferable and why.
 
-Read the recipe file before implementing. When the reference is close to a
-recipe, reuse it; do not invent a second recipe.
+## 2. Specify one experiment
 
-## Workflow
+Use the [play contract](references/play-contract.md) to turn the situation
+into a test. Select only the [mechanics](references/mechanics.md) the decision
+requires. Keep assumptions, user constraints and design experiments separate.
 
-### 1. Classify and write the brief
+For a new project, follow [Unity host setup](references/template.md) to scaffold
+an empty destination **before** writing project files. For existing work,
+preserve its host, controls and project structure. Fill `GAME-BRIEF.md` or its
+existing equivalent with the contract and evidence.
 
-Create `GAME-BRIEF.md` with: recipe, neutral title, core loop, desktop mechanic,
-controls, win/lose, 5–10 minute scope, and the reference in a clearly marked
-**reference only** field. The shipped UI, README, build name and store text use
-the neutral title.
+**Exit:** the brief predicts the first input, a meaningful alternative, their
+visible outcomes, and how to recover or try again. Each selected helper
+has a rule that needs it.
 
-**Done when** the brief names one recipe and every shipped field is free of
-original IP names, characters, marks and music.
+## 3. Make the smallest loop playable
 
-### 2. Run the license gate
+Build one situation with readable shapes, actual controls and immediate
+feedback. Put rules in testable state transitions. Let input, window snapshots
+and presentation adapt to those rules. Test from entry through a consequence
+to the next attempt or choice. Reproduce reported bugs before tuning.
 
-Read `references/asset-licensing.md`. Search the catalog (Kenney, OpenGameArt,
-itch.io, and GPL-3.0 projects) for a pack that fits the recipe. Pick assets from
-the allowlisted sources; record source, author, URL, license and modification
-for every file. If the pack has no manifest, generate a skeleton with
-`--manifest-template`, fill every `source` and `license`, then run the gate:
+**Exit:** replay the predicted layout comparison, then use the new strategy.
+Record the visible cue and rule outcome. If interactive testing is unavailable,
+test the transitions automatically and mark playtesting pending.
 
-```bash
-python3 -I <skill-dir>/scripts/audit_assets.py \
-  --assets <asset-dir> \
-  --manifest <asset-dir>/asset-manifest.json \
-  --out .
-```
+## 4. Improve the experience
 
-**Done when** the audit exits 0, `ASSET-LICENSES.md` and `provenance.json` exist,
-and no file is unknown. If no compliant asset set exists, stop and report the
-gap; a placeholder is not a license.
+Use the [playtest loop](references/aliveness.md) to find the first moment of
+confusion, waiting or trivial repetition. Change one cause and replay the same
+situation. Apply the [UI checks](references/ui.md) to entry, play, interruption
+and recovery. Before importing media, run the
+[asset gate](references/asset-licensing.md). Give the game its own identity.
 
-### 3. Scaffold the clean project
+**Exit:** record before/after evidence for each change kept, or the evidence
+for keeping the original behavior. Mark subjective feel unverified without a
+human playtest. Add content only after the core decision works.
 
-```bash
-<skill-dir>/scripts/scaffold.sh <output> [--from <windowstrike-root>]
-```
+## 5. Verify and hand off
 
-Pass `--from` when the skill is installed outside the WindowStrike checkout;
-the script otherwise derives the repository root from its own location.
+Run the [verification checks](references/verification.md). Both live transparency
+and a layout-dependent strategy are required for desktop verification.
+For a play request, build the native player and exercise it where permitted.
+Give the player a first action and one window change to try, with the expected
+result. Include launch, controls, pause/resume, exit, limitations and paths
+to the build and evidence.
 
-The scaffold copies only `Assets/WindowStrike/Core`, the desktop runtime, the
-simulator, the Core tests, and the scene/build helpers. It never copies
-`Assets/Data`, `Assets/Mirror`, `Assets/Scenes`, or
-`Assets/ThirdParty/ContraUnity`. Read `references/template.md` for the scene
-contract and runtime API.
-
-**Done when** the project opens in Unity `2021.3.19f1`, the `DesktopPrototype`
-scene exists, and `dotnet test` passes.
-
-### 4. Implement one vertical slice
-
-Follow the recipe. Put pure rules in `Assets/WindowStrike/Core/Gameplay/` with
-EditMode tests; put Unity glue in `Assets/Forge/Runtime/`. Use the shared
-`DesktopRuntime.Registry` for geometry and the pre-copied `DesktopRectMapper`
-(which wraps `DesktopCoordinateMapping`) for pixel-to-world conversion. One
-scene, one loop, restart from the same state.
-
-**Done when** the loop runs from start to win/lose and back to restart without
-leaving the scene, and a new player can learn the controls from the on-screen
-prompt.
-
-### 5. Verify
-
-Read `references/verification.md`. Record each result in `VERIFICATION.md`.
-
-**Done when** Core tests pass, Unity compiles and builds, a GUI smoke run
-completes in `-windowstrike-simulated` mode, the asset audit is clean, and the
-privacy check confirms geometry-only capture.
-
-### 6. Deliver
-
-Write `README.md` with controls, build/run steps, known limitations, license
-summary, and the asset manifest. Include `LICENSE` (GPL-3.0), `NOTICE`,
-`ASSET-LICENSES.md`, `provenance.json`, and the upstream license texts under
-`LICENSES/`.
-
-**Done when** a fresh clone can build and run from the README alone.
-
-## Guardrails
-
-- **Single-player.** No versus, co-op, networking, matchmaking, leaderboards or
-  accounts. A local score is the maximum.
-- **Neutral IP.** The reference is a design input, not a shipping asset. Do not
-  use original names, logos, characters, sprites, music, sound effects, levels
-  or UI. Only a documented written grant covering the exact assets and
-  distribution scope can override this; record it as `LicenseRef-*`.
-- **License gate.** The allowlist lives in `references/asset-licensing.md`.
-  Unknown, no-license, ripped, NC/ND and GPL-2.0-only assets stop the build. A
-  documented written grant can be recorded as `LicenseRef-*` and audited with
-  `--allow-license-ref`; it must name the exact assets and redistribution scope.
-- **Private mode.** User-supplied assets that fail the gate may be used only in a
-  local, unpublished build; mark them in `PRIVATE_ASSETS.md`, keep them out of
-  git, and do not distribute. The public build still needs cleared assets.
-- **Privacy.** Read window geometry and visibility only. Do not read titles,
-  text, screenshots, filenames or application contents, and do not move or
-  control other windows.
-- **Scope.** One scene, one recipe, one 5–10 minute loop. Cut extra modes,
-  progression, shops and cutscenes.
-
-## Pointers
-
-- `references/asset-licensing.md` — allowlist, source catalog, manifest format,
-  GPL compatibility, private mode.
-- `references/template.md` — clean subset, scene contract, runtime API, build
-  methods.
-- `references/verification.md` — test, build, smoke, provenance and privacy
-  checks.
-- `references/recipes/` — one file per recipe.
-- `scripts/audit_assets.py` — license gate and provenance generator.
-- `scripts/scaffold.sh` — clean project scaffold.
-- `templates/unity-clean/` — scene builder, build methods, rect mapper and
-  full-window cover colliders.
-- `evals/` — acceptance prompts and pass criteria.
+**Exit:** every promised behavior has a result or a named blocker with a
+reproduction step. Distinguish a compiled host, a playable prototype and a
+verified desktop build. Report only the highest level actually demonstrated.

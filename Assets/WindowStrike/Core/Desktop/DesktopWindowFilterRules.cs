@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace WindowStrike.Desktop
 {
@@ -8,6 +9,33 @@ namespace WindowStrike.Desktop
     /// </summary>
     public static class DesktopWindowFilterRules
     {
+        // A top-edge platform needs exposed support. A region retains the whole
+        // screen-clipped footprint, even where other windows overlap it.
+        public static bool TryProjectWindow(
+            PixelRect bounds,
+            IReadOnlyList<PixelRect> foreground,
+            int minimumWidth,
+            int minimumHeight,
+            bool useTopEdges,
+            out PixelRect projected)
+        {
+            projected = default;
+            if (minimumWidth <= 0 || minimumHeight <= 0
+                || bounds.Width < minimumWidth || bounds.Height < minimumHeight)
+            {
+                return false;
+            }
+
+            if (useTopEdges)
+            {
+                return DesktopTopEdgeVisibilityRules.TryFindLargestVisibleSegment(
+                    bounds, foreground, minimumWidth, out projected);
+            }
+
+            projected = bounds;
+            return true;
+        }
+
         public static bool TryClipToScreen(
             PixelRect rawBounds,
             PixelRect screenBounds,

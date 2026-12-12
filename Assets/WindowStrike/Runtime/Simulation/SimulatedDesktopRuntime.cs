@@ -13,10 +13,10 @@ namespace WindowStrike.Simulation
     [DefaultExecutionOrder(-1000)]
     public sealed class SimulatedDesktopRuntime : MonoBehaviour
     {
-        private const int MinimumWindowWidth = 180;
+        private const int MinimumWindowWidth = 196;
         private const int MinimumWindowHeight = 100;
         private const int ResizeStep = 40;
-        private const int DefaultStandingHeightPixels = 72;
+        private static int StandingHeight => DesktopRuntimeProfile.StandingHeightPixels;
         private const int LowestPlatformGapFromFloorPixels = 76;
         private const int DefaultFirstPlatformGapFromFloorPixels = 88;
         private const int StairRisePixels = 84;
@@ -36,14 +36,13 @@ namespace WindowStrike.Simulation
             new Dictionary<int, SimulatedWindowModel>();
 
         private DesktopRuntime _desktop;
-        private SimulatedDesktopWindowSource _source;
+        private SimulatedDesktopWindowSource Source => _desktop?.SimulationSource;
         private long _nextWindowId = 1;
 
         private void Awake()
         {
             _desktop = GetComponent<DesktopRuntime>();
-            _source = _desktop?.SimulationSource;
-            if (_desktop == null || _source == null)
+            if (Source == null)
             {
                 enabled = false;
             }
@@ -51,9 +50,14 @@ namespace WindowStrike.Simulation
 
         private void Update()
         {
+            if (Source == null || DesktopRuntimeProfile.IsPaused)
+            {
+                return;
+            }
+
             if (Input.GetKeyDown(KeyCode.P))
             {
-                AddStairWindow();
+                AddDefaultWindow();
             }
 
             SynchronizeSource();
@@ -61,7 +65,7 @@ namespace WindowStrike.Simulation
 
         private void OnGUI()
         {
-            if (GamePresentationVisibility.IsHidden)
+            if (Source == null || DesktopRuntimeProfile.IsPaused)
             {
                 return;
             }
@@ -101,41 +105,49 @@ namespace WindowStrike.Simulation
                     continue;
                 }
 
-                _source.Remove(_windows[index].WindowId);
+                Source.Remove(_windows[index].WindowId);
                 _windows.RemoveAt(index);
             }
 
             SynchronizeSource();
-            DrawPlatformEdges();
-            DrawDiagnostics();
+            if (DesktopRuntimeProfile.UseTopEdges)
+            {
+                DrawPlatformEdges();
+            }
         }
 
         private void DrawToolbar()
         {
-            GUI.Box(new Rect(10, 10, 430, 96), GUIContent.none);
-            GUI.Label(new Rect(20, 16, 390, 22), "WindowStrike — simulated desktop fallback");
-            GUI.Label(new Rect(20, 36, 390, 20), "F8: try real desktop; P: add a simulated window.");
-            GUI.Label(new Rect(20, 56, 390, 20), "Drag title bars; window bodies may extend below the screen.");
-
-            if (GUI.Button(new Rect(20, 78, 110, 22), "Add window [P]"))
+            var width = Mathf.Min(368, Screen.width - 16);
+            GUI.Box(new Rect(8, 8, width, 38), GUIContent.none);
+            if (GUI.Button(new Rect(14, 14, 126, 26), "Add window [P]"))
             {
-                AddStairWindow();
+                AddDefaultWindow();
             }
 
-            GUI.Label(
-                new Rect(145, 79, 180, 20),
-                $"Platforms: {_desktop.Registry.Count}");
+            var summary = width >= 330 ? "Simulator   F8: desktop   " : "Sim   ";
+            GUI.Label(new Rect(150, 17, width - 148, 21), summary + _windows.Count);
         }
 
-        private void AddStairWindow()
+        private void AddDefaultWindow()
         {
+            if (!DesktopRuntimeProfile.UseTopEdges)
+            {
+                var index = (int)((_nextWindowId - 1) % 6);
+                AddWindow(new Rect(
+                    Screen.width * (0.06f + index % 3 * 0.3f),
+                    Screen.height * (0.22f + index / 3 * 0.4f),
+                    Screen.width * 0.24f, Screen.height * 0.3f));
+                return;
+            }
+
             var stairStep = (int)((_nextWindowId - 1) % 3);
             var firstPlatformY = Mathf.Max(
-                DefaultStandingHeightPixels,
+                StandingHeight,
                 Screen.height - DefaultFirstPlatformGapFromFloorPixels);
             AddWindow(
                 new Rect(
-                    100 + (stairStep * 400),
+                    Screen.width * (0.06f + stairStep * 0.3f),
                     firstPlatformY - (stairStep * StairRisePixels),
                     340,
                     180 + (stairStep * 30)));
@@ -153,7 +165,8 @@ namespace WindowStrike.Simulation
                 model.CloseRequested = true;
             }
 
-            var controlsY = model.Rect.height - 28;
+            var visibleHeight = Mathf.Min(model.Rect.height, Screen.height - model.Rect.y);
+            var controlsY = visibleHeight - 28;
             if (GUI.Button(new Rect(8, controlsY, 42, 20), "W−"))
             {
                 model.ResizeDelta += Vector2.left * ResizeStep;
@@ -174,10 +187,12 @@ namespace WindowStrike.Simulation
                 model.ResizeDelta += Vector2.up * ResizeStep;
             }
 
-            GUI.Label(
-                new Rect(12, 34, model.Rect.width - 24, 44),
-                "Only this window's TOP edge becomes a platform.\n" +
-                "The body and side edges have no gameplay collision.");
+            if (visibleHeight >= 92)
+            {
+                GUI.Label(
+                    new Rect(10, 30, model.Rect.width - 20, 24),
+                    DesktopRuntimeProfile.UseTopEdges ? "Top edge only" : "Window region");
+            }
 
             GUI.DragWindow(new Rect(0, 0, model.Rect.width - 28, 24));
         }
@@ -190,7 +205,7 @@ namespace WindowStrike.Simulation
                 var isSafe = PlatformSupportRules.HasStandingHeadroom(
                     platform.Bounds,
                     0,
-                    DefaultStandingHeightPixels);
+                    StandingHeight);
                 GUI.color = isSafe ? Color.green : new Color(1f, 0.45f, 0.1f, 1f);
                 GUI.DrawTexture(
                     new Rect(
@@ -201,31 +216,7 @@ namespace WindowStrike.Simulation
                     Texture2D.whiteTexture);
             }
 
-            GUI.color = new Color(1f, 0.3f, 0.3f, 0.8f);
-            GUI.DrawTexture(
-                new Rect(0, DefaultStandingHeightPixels, Screen.width, 1),
-                Texture2D.whiteTexture);
             GUI.color = previousColor;
-        }
-
-        private void DrawDiagnostics()
-        {
-            var height = 32 + (_desktop.Registry.Count * 22);
-            var left = Mathf.Max(10, Screen.width - 390);
-            GUI.Box(new Rect(left, 10, 380, height), GUIContent.none);
-            GUI.Label(
-                new Rect(left + 10, 16, 360, 20),
-                "Green=safe platform, orange=insufficient headroom");
-
-            var line = 0;
-            foreach (var platform in _desktop.Registry.Platforms)
-            {
-                GUI.Label(
-                    new Rect(left + 10, 38 + (line * 22), 360, 20),
-                    $"#{platform.WindowId} {platform.Bounds} " +
-                    $"enemies {platform.MobileEnemyOccupancy}/3");
-                line++;
-            }
         }
 
         private void AddWindow(Rect rect)
@@ -253,7 +244,7 @@ namespace WindowStrike.Simulation
 
         private void UpsertSource(SimulatedWindowModel model)
         {
-            _source.Upsert(
+            Source.Upsert(
                 model.WindowId,
                 new PixelRect(
                     Mathf.RoundToInt(model.Rect.x),
@@ -270,7 +261,8 @@ namespace WindowStrike.Simulation
             rect.y = Mathf.Clamp(
                 rect.y,
                 0,
-                Mathf.Max(0, Screen.height - LowestPlatformGapFromFloorPixels));
+                Mathf.Max(0, Screen.height - (DesktopRuntimeProfile.UseTopEdges
+                    ? LowestPlatformGapFromFloorPixels : rect.height)));
             return rect;
         }
     }

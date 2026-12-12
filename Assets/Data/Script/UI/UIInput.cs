@@ -12,6 +12,8 @@ public class UIInput : MonoBehaviour
 
     public UnityEvent OnEscape { get; private set; } = new UnityEvent();
 
+    public UnityEvent OnSettings { get; } = new UnityEvent();
+
     public UnityEvent OnSelectLast { get; private set; } = new UnityEvent();
 
     public UnityEvent OnSelectNext { get; private set; } = new UnityEvent();
@@ -23,16 +25,19 @@ public class UIInput : MonoBehaviour
 
     private void Update()
     {
-        if (!Enable)
+        var keyboard = Keyboard.current;
+        if (!Enable || keyboard == null)
             return;
 
-        if (Keyboard.current.wKey.wasPressedThisFrame)
+        if (keyboard.wKey.wasPressedThisFrame || keyboard.upArrowKey.wasPressedThisFrame)
             OnSelectLast.Invoke();
-        else if (Keyboard.current.sKey.wasPressedThisFrame)
+        else if (keyboard.sKey.wasPressedThisFrame || keyboard.downArrowKey.wasPressedThisFrame)
             OnSelectNext.Invoke();
-        else if (Keyboard.current.jKey.wasPressedThisFrame)
+        else if (keyboard.jKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame)
             OnConfirm.Invoke();
-        else if (Keyboard.current.kKey.wasPressedThisFrame)
+        else if (keyboard.oKey.wasPressedThisFrame)
+            OnSettings.Invoke();
+        else if (keyboard.kKey.wasPressedThisFrame)
             OnEscape.Invoke();
     }
 }
