@@ -114,12 +114,7 @@ namespace WindowStrike.Simulation
                 return;
             }
 
-            if (_camera == null)
-            {
-                _camera = Camera.main;
-            }
-
-            if (_camera == null)
+            if (!DesktopRenderSurface.TryGetCamera(ref _camera))
             {
                 return;
             }

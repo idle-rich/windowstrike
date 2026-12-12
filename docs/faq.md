@@ -30,6 +30,13 @@ The macOS package is ad-hoc signed, not notarized. Use right-click → Open, or
 System Settings → Privacy & Security → Open Anyway. A Developer ID signature is a
 future release decision.
 
+### Why can I hear the menu on macOS but not see the game?
+
+An older build could remember a 2 × 2 render surface after leaving full screen.
+Quit WindowStrike with Command-Q and launch the updated app. It checks the saved
+size on startup and restores a usable window without resetting other preferences.
+You can select a mode in the normal window; the game expands to the desktop itself.
+
 ### Why isn't my window becoming a platform?
 
 The window must be a normal, visible, top-level window, at least 180×80, fully

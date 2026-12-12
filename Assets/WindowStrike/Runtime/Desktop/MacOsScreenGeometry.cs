@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using UnityEngine;
 using WindowStrike.Desktop;
 
 namespace WindowStrike.RuntimeDesktop
@@ -26,30 +27,41 @@ namespace WindowStrike.RuntimeDesktop
         }
 #endif
 
-        // A previous desktop overlay can leave Unity remembering a full-display
-        // content size. A titled menu also needs room for the menu bar and Dock.
+        // Unity persists the last render size, including a collapsed 1pt (2px
+        // Retina) window. Discard both dimensions if either is unusable; scaling
+        // the broken aspect ratio would just produce another invisible window.
+        public static Vector2Int TitleSize(Vector2Int current, Vector2Int visiblePixels)
+        {
+            if (current.x < 480 || current.y < 300)
+                current = new Vector2Int(1920, 1080);
+
+            if (visiblePixels.x <= 0 || visiblePixels.y <= 0)
+                return current;
+
+            var ratio = Math.Min(1d, Math.Min(visiblePixels.x * 0.90 / current.x,
+                visiblePixels.y * 0.84 / current.y));
+            return new Vector2Int(Math.Max(1, (int)(current.x * ratio)),
+                Math.Max(1, (int)(current.y * ratio)));
+        }
+
         public static void FitTitleWindow()
         {
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
             var screen = SendIntPtr(objc_getClass("NSScreen"), Selector("mainScreen"));
-            if (screen == IntPtr.Zero)
-                return;
-
-            var visible = SendRect(screen, Selector("visibleFrame"));
-            var scale = SendDouble(screen, Selector("backingScaleFactor"));
-            var maxWidth = visible.Width * scale * 0.90;
-            var maxHeight = visible.Height * scale * 0.84;
-            if (maxWidth < 480 || maxHeight < 300)
-                return;
-
-            var width = UnityEngine.Screen.width;
-            var height = UnityEngine.Screen.height;
-            var ratio = Math.Min(maxWidth / width, maxHeight / height);
-            if (ratio < 1 || UnityEngine.Screen.fullScreen)
+            var available = Vector2Int.zero;
+            if (screen != IntPtr.Zero)
             {
-                ratio = Math.Min(1, ratio);
-                UnityEngine.Screen.SetResolution((int)(width * ratio), (int)(height * ratio),
-                    UnityEngine.FullScreenMode.Windowed);
+                var visible = SendRect(screen, Selector("visibleFrame"));
+                var scale = SendDouble(screen, Selector("backingScaleFactor"));
+                available = new Vector2Int((int)(visible.Width * scale), (int)(visible.Height * scale));
+            }
+
+            var current = new Vector2Int(Screen.width, Screen.height);
+            var target = TitleSize(current, available);
+            if (target != current || Screen.fullScreen)
+            {
+                Debug.Log($"WindowStrike fitting title: {current} -> {target}.");
+                Screen.SetResolution(target.x, target.y, FullScreenMode.Windowed);
             }
 #endif
         }

@@ -6,6 +6,22 @@ using WindowStrike.RuntimeDesktop;
 
 namespace WindowStrike.Simulation
 {
+    // AppKit can briefly publish a zero-sized or one-point (2px Retina)
+    // surface while changing spaces. Keep the last valid layout and colliders
+    // until both Unity and the active camera have a usable viewport again.
+    internal static class DesktopRenderSurface
+    {
+        internal static bool IsReady => Screen.width > 2 && Screen.height > 2;
+
+        internal static bool TryGetCamera(ref Camera camera)
+        {
+            if (camera == null)
+                camera = Camera.main;
+
+            return IsReady && camera != null && camera.pixelWidth > 2 && camera.pixelHeight > 2;
+        }
+    }
+
     /// <summary>
     /// In-game geometry editor used when native desktop capture is unavailable
     /// or explicitly selected with F8/-windowstrike-simulated.
@@ -67,7 +83,7 @@ namespace WindowStrike.Simulation
         private void OnEnable()
         {
             // Switching back from the native desktop creates a fresh source.
-            if (Source != null)
+            if (Source != null && DesktopRenderSurface.IsReady)
             {
                 SynchronizeSource();
             }
@@ -77,7 +93,7 @@ namespace WindowStrike.Simulation
 
         private void Update()
         {
-            if (Source == null || DesktopRuntimeProfile.IsPaused || InteractionBlocked)
+            if (Source == null || DesktopRuntimeProfile.IsPaused || InteractionBlocked || !DesktopRenderSurface.IsReady)
             {
                 _pressed = null;
                 return;
@@ -93,7 +109,7 @@ namespace WindowStrike.Simulation
 
         private void OnGUI()
         {
-            if (Source == null || DesktopRuntimeProfile.IsPaused)
+            if (Source == null || DesktopRuntimeProfile.IsPaused || !DesktopRenderSurface.IsReady)
             {
                 return;
             }

@@ -17,6 +17,7 @@ namespace Contra
     {
         private const string GameplaySceneName = "DesktopPrototype";
         private const float DesktopCameraHalfHeight = 13.5f;
+        private Vector2Int _battlefieldSize;
 
         [SerializeField]
         private GlobalData _GD;
@@ -119,8 +120,13 @@ namespace Contra
             MainCamera.targetTexture = null;
             MainCamera.transform.position = new Vector3(0f, 0f, -10f);
 
+            // Switching Spaces can finish after the player has spawned.
+            // Keep the previous walls during the zero-sized transition.
+            if (Screen.width <= 2 || Screen.height <= 2)
+                return;
+            _battlefieldSize = new Vector2Int(Screen.width, Screen.height);
             float camWidth = MainCamera.orthographicSize * 2
-                * Screen.width / Mathf.Max(1f, Screen.height);
+                * _battlefieldSize.x / _battlefieldSize.y;
             Transform leftWall = MainCamera.transform.Find("LeftWall");
             if (leftWall == null)
                 leftWall = GameObject.Find("LeftWall")?.transform;
@@ -417,7 +423,12 @@ namespace Contra
         private void Update()
         {
             if (MainCamera != null)
+            {
+                if (Started && _battlefieldSize != new Vector2Int(Screen.width, Screen.height)
+                    && UsesDesktopRoundFlow)
+                    ResetWindowStrikeBattlefieldView();
                 GeometryUtility.CalculateFrustumPlanes(MainCamera, _FrustumPlanes);
+            }
 
             // Esc belongs to the desktop pause controller. Use a frame edge
             // here so quit also works while the physics clock is paused.
